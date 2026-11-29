@@ -1,168 +1,94 @@
 --------- beginning of main
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: start with policy:
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: start=https://arena.ai/
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow arena.ai  // The product itself (canonical host).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow www.arena.ai  // Canonical alternate host for the same site.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow auth.arena.ai [resource-only]  // First-party authentication endpoint; serves no page at its root (HTTP 404).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow cdn.arena.ai [resource-only]  // First-party static asset CDN; serves no page at its root (HTTP 404).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow indexable.arena.ai [resource-only]  // Pre-rendered content/social images; serves no page at its root (HTTP 404).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow agent.arena.ai  // Agent Mode first-party endpoint (redirects to /agent).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow code.arena.ai  // Code/artifact endpoint (redirects to /code).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow help.arena.ai  // First-party help centre (linked from the site).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow status.arena.ai  // First-party status page (linked from the site).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow trust.arena.ai  // First-party trust/compliance centre (linked from the site).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow accounts.google.com [sign-in page]  // Google's account/sign-in pages - the "Continue with Google" hand-off. Displayed only as a page, only while the user is signing in.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow ssl.gstatic.com [resource-only]  // Google's static asset host: sub-resources only, never a page. No path restriction because the paths are content-hashed and change without notice.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow www.gstatic.com [resource-only]  // Google's static asset host (identity UI bundles under /_/mss/, images, gsi, reCAPTCHA): sub-resources only, never a page.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow apis.google.com [resource-only] paths=[/js/, /gsi/, /_/]  // Google's client-side identity/gapi scripts loaded by the sign-in hand-off.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow fonts.gstatic.com [resource-only] paths=[/s/]  // Web font files used by Google's pages (cosmetic only).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow lh3.googleusercontent.com [resource-only] paths=[/a/]  // Account avatars in the site's account menu (images only).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow www.google.com [resource-only] paths=[/recaptcha/]  // reCAPTCHA widget assets only - never Google search, accounts or APIs, and never a page.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow www.recaptcha.net [resource-only] paths=[/recaptcha/]  // reCAPTCHA assets on the alternate domain Google documents for restricted networks.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow challenges.cloudflare.com [resource-only] paths=[/turnstile/, /cdn-cgi/challenge-platform/]  // Cloudflare Turnstile widget assets and the challenge frame Cloudflare actually renders the widget in (its own documentation shows the iframe comes from /cdn-cgi/challenge-platform/) - never a page.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow github.com [connector sign-in window only] paths=[/login/oauth/authorize, /login]  // GitHub OAuth authorize/login screens (the live authorize URL redirects to /login).
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow github.githubassets.com [resource-only]  // GitHub's content-hashed login/consent assets; sub-resources and frames only.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow api.notion.com [connector sign-in window only] paths=[/v1/oauth/authorize]  // Notion's documented OAuth authorization endpoint.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow app.notion.com [connector sign-in window only] paths=[/install-integration]  // The Notion install/consent screen the live authorize endpoint redirects to.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow www.notion.so [connector sign-in window only] paths=[/login, /logout]  // Notion's account login screen when a workspace sign-in is required.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow linear.app [connector sign-in window only] paths=[/oauth/authorize, /login]  // Linear's documented OAuth authorize endpoint and its login screen.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow api.supabase.com [connector sign-in window only] paths=[/v1/oauth/authorize]  // Supabase's documented integration OAuth authorization endpoint.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow supabase.com [connector sign-in window only] paths=[/login]  // Supabase dashboard login screen when connecting an account.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow vercel.com [connector sign-in window only] paths=[/oauth/authorize, /login]  // Vercel's documented OAuth authorization endpoint and login screen.
-11-29 16:17:42.930  5957  5957 I ArenaWebViewLocked: allow www.dropbox.com [connector sign-in window only] paths=[/oauth2/authorize, /oauth2/authorize_error, /login]  // Dropbox OAuth consent, its error page, and the login screen.
-11-29 16:17:44.021  5957  5957 I ArenaWebViewLocked: egress guard ready: every WebView connection now goes through 127.0.0.1:46289
-11-29 16:17:44.022  5957  5957 I ArenaWebViewLocked: load (startup): arena.ai
-11-29 16:17:44.206  5957  5979 I ArenaWebViewLocked: diagnosis device px=480x579 density=160 densityF=1.0
-11-29 16:17:44.206  5957  5979 I ArenaWebViewLocked: diagnosis webview package: PackageInfo{1f5fbce com.google.android.webview}
-11-29 16:17:44.207  5957  5979 I ArenaWebViewLocked: diagnosis loaded https://arena.ai/
-11-29 16:17:44.277  5957  6137 V ArenaWebViewLocked: egress tunnel arena.ai
-11-29 16:17:44.740  5957  6151 V ArenaWebViewLocked: egress tunnel www.google.com
-11-29 16:17:44.944  5957  6156 V ArenaWebViewLocked: egress tunnel static.cloudflareinsights.com
-11-29 16:17:45.330  5957  5957 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092:1
-11-29 16:17:46.152  5957  6169 V ArenaWebViewLocked: egress tunnel www.gstatic.com
-11-29 16:17:46.757  5957  6179 V ArenaWebViewLocked: egress tunnel www.googletagmanager.com
-11-29 16:17:46.795  5957  5957 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092:1
-11-29 16:17:47.988  5957  5957 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://arena.ai/_next/static/immutable/chunks/3adw99vuwl677.js:7
-11-29 16:17:51.313  5957  5957 D ArenaWebViewLocked: console: Visit ID: 01a22819-2dba-7745-9213-81d06fe757a7 @https://arena.ai/_next/static/immutable/chunks/05u1t88w6sq4k.js:53
-11-29 16:17:51.398  5957  6230 V ArenaWebViewLocked: egress tunnel content-autofill.googleapis.com
-11-29 16:17:51.441  5957  6229 V ArenaWebViewLocked: egress tunnel browser-intake-us3-datadoghq.com
-11-29 16:17:51.563  5957  6239 V ArenaWebViewLocked: egress tunnel www.gstatic.com
-11-29 16:17:51.606  5957  6243 V ArenaWebViewLocked: egress tunnel browser-intake-us3-datadoghq.com
-11-29 16:17:51.736  5957  6245 V ArenaWebViewLocked: egress tunnel www.google-analytics.com
-11-29 16:17:51.745  5957  6243 V ArenaWebViewLocked: egress tunnel www.google-analytics.com
-11-29 16:17:52.189  5957  5957 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://arena.ai/rpc/static/web-vitals.js?v=1.360.0:1
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: diagnosis [state-1 initial]
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: viewport 480x579 scrollY=0 vvScale=1
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: doc 579 body 579 client 579 vv 480x579
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: overflow html=visible/visible body=hidden auto/auto bodyPos=static bodyTransform=none
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: atBottomCenter: div.relative.flex.w-full.max-w-2xl[role=presentation] rect=[16,273 448x306] text=Suggest improvements to my repo
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: Help me 
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: atCenter: span.min-w-0
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: elementCount 169
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: BELOW-FOLD:
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: div.flex.w-full.justify-between.gap-4 rect=[17,513 446x41] pos=static text=Agent
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: 
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: Model
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: div.me-1.flex.min-w-0.items-center rect=[23,520 103x28] pos=static text=Agent
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: button.touch-hitbox.flex.size-8.flex-none[data-state=closed] rect=[23,518 32x32] pos=relative text=
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: button.border-border.ring-offset-background.placeholder:text-muted-foreground.focus-visible:ring-ring[role=combobox][data-state=closed] rect=[59,520 67x28] pos=static text=Agent
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: span rect=[67,524 37x20] pos=static text=Agent
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: p.text-sm.font-normal rect=[67,524 37x20] pos=static text=Agent
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: div.flex.items-center.h-7.gap-1 rect=[388,520 69x28] pos=static text=Model
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: button.touch-hitbox.flex.h-7.min-w-0[data-state=closed] rect=[388,520 69x28] pos=relative text=Model
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: span.truncate rect=[396,524 39x20] pos=static text=Model
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: FIXED-OR-STICKY:
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: 
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: DIALOG-CANDIDATES:
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: button.inline-flex.items-center.justify-center.gap-2[data-state=closed] rect=[13,13 32x32] pos=relative transform=none disp=flex vis=visible op=1
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: button.touch-hitbox.flex.size-8.flex-none[data-state=closed] rect=[23,518 32x32] pos=relative transform=none disp=flex vis=visible op=1
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: button.border-border.ring-offset-background.placeholder:text-muted-foreground.focus-visible:ring-ring[role=combobox][data-state=closed] rect=[59,520 67x28] pos=static transform=none disp=flex vis=visible op=1
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: button.touch-hitbox.flex.h-7.min-w-0[data-state=closed] rect=[388,520 69x28] pos=relative transform=none disp=flex vis=visible op=1
-11-29 16:17:56.301  5957  5979 I ArenaWebViewLocked: SCROLLABLES:
-11-29 16:17:58.470  5957  5979 I ArenaWebViewLocked: diagnosis [state-2 after first swipe]
-11-29 16:17:58.470  5957  5979 I ArenaWebViewLocked: viewport 480x579 scrollY=0 doc 579 client 579 overflow html=visible/visible body=hidden auto/auto bodyPos=static atBottomCenter=div:Suggest improvements to my rep atCenter=span
-11-29 16:18:00.571  5957  5979 I ArenaWebViewLocked: diagnosis [state-3 after second swipe]
-11-29 16:18:00.571  5957  5979 I ArenaWebViewLocked: viewport 480x579 scrollY=0 doc 579 client 579 overflow html=visible/visible body=hidden auto/auto bodyPos=static atBottomCenter=div:Suggest improvements to my rep atCenter=span
-11-29 16:18:01.609  5957  5979 I ArenaWebViewLocked: diagnosis connect-row: 240,430,16,408,448,44,480,579,Connect more apps
-11-29 16:18:01.609  5957  5979 I ArenaWebViewLocked: diagnosis tapping connect row at device 240,467
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: diagnosis [state-4 after tapping connect row]
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: viewport 480x579 scrollY=0 vvScale=1
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: doc 579 body 579 client 579 vv 480x579
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: overflow html=visible/visible body=hidden/hidden bodyPos=relative bodyTransform=none
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: atBottomCenter: div#radix-_r_i_.fixed.inset-x-0.bottom-0.z-50[role=dialog][data-state=open] rect=[0,87 480x492] text=Connectors
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Connect services so Arena ca
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: atCenter: ul.flex.flex-col.gap-2
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: elementCount 461
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: BELOW-FOLD:
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.flex.w-full.justify-between.gap-4 rect=[17,513 446x41] pos=static text=Agent
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Model
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.me-1.flex.min-w-0.items-center rect=[23,520 103x28] pos=static text=Agent
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.touch-hitbox.flex.size-8.flex-none[data-state=closed] rect=[23,518 32x32] pos=relative text=
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.border-border.ring-offset-background.placeholder:text-muted-foreground.focus-visible:ring-ring[role=combobox][data-state=closed] rect=[59,520 67x28] pos=static text=Agent
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span rect=[67,524 37x20] pos=static text=Agent
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: p.text-sm.font-normal rect=[67,524 37x20] pos=static text=Agent
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.flex.items-center.h-7.gap-1 rect=[388,520 69x28] pos=static text=Model
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.touch-hitbox.flex.h-7.min-w-0[data-state=closed] rect=[388,520 69x28] pos=relative text=Model
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span.truncate rect=[396,524 39x20] pos=static text=Model
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.min-w-0.flex-1.text-start rect=[55,507 370x36] pos=static text=Linear
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Track issues, projects, and cycl
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span.flex.items-center.gap-1 rect=[55,507 370x20] pos=static text=Linear
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span.text-header-primary.body-sm.truncate.font-medium rect=[55,507 38x20] pos=static text=Linear
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: p.text-text-tertiary.body-xs.font-book.line-clamp-2 rect=[55,527 370x16] pos=static text=Track issues, projects, and cycles.
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: li.w-full rect=[16,563 448x60] pos=static text=Calendar
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Connect your Google Calendar.
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.border-border-medium.group.relative.flex rect=[16,563 448x60] pos=relative text=Calendar
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Connect your Google Calendar.
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.min-w-0.flex-1.text-start rect=[55,575 370x36] pos=static text=Calendar
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Connect your Google Calendar.
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span.flex.items-center.gap-1 rect=[55,575 370x20] pos=static text=Calendar
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span.text-header-primary.body-sm.truncate.font-medium rect=[55,575 56x20] pos=static text=Calendar
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: p.text-text-tertiary.body-xs.font-book.line-clamp-2 rect=[55,595 370x16] pos=static text=Connect your Google Calendar.
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: li.w-full rect=[16,631 448x60] pos=static text=Slides
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Read and edit slides in your pre
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.border-border-medium.group.relative.flex rect=[16,631 448x60] pos=relative text=Slides
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Read and edit slides in your pre
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.min-w-0.flex-1.text-start rect=[55,643 370x36] pos=static text=Slides
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Read and edit slides in your pre
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span.flex.items-center.gap-1 rect=[55,643 370x20] pos=static text=Slides
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span.text-header-primary.body-sm.truncate.font-medium rect=[55,643 38x20] pos=static text=Slides
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: p.text-text-tertiary.body-xs.font-book.line-clamp-2 rect=[55,663 370x16] pos=static text=Read and edit slides in your presentatio
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: li.w-full rect=[16,699 448x60] pos=static text=Sheets
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Read, edit, and format your spre
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.border-border-medium.group.relative.flex rect=[16,699 448x6
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: diagnosis 0] pos=relative text=Sheets
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Read, edit, and format your spre
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.min-w-0.flex-1.text-start rect=[55,711 370x36] pos=static text=Sheets
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: Read, edit, and format your spre
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span.flex.items-center.gap-1 rect=[55,711 370x20] pos=static text=Sheets
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: span.text-header-primary.body-sm.truncate.font-medium rect=[55,711 43x20] pos=static text=Sheets
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: FIXED-OR-STICKY:
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.fixed.inset-0.top-[var(--app-banner-height,0px)].z-50[data-state=open] rect=[0,0 480x579] pos=fixed z=50 transform=none disp=block vis=visible op=1
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div#radix-_r_i_.fixed.inset-x-0.bottom-0.z-50[role=dialog][data-state=open] rect=[0,87 480x492] pos=fixed z=50 transform=none disp=flex vis=visible op=1
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: DIALOG-CANDIDATES:
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.inline-flex.items-center.justify-center.gap-2[data-state=closed] rect=[13,13 32x32] pos=relative transform=none disp=flex vis=visible op=1
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.touch-hitbox.flex.size-8.flex-none[data-state=closed] rect=[23,518 32x32] pos=relative transform=none disp=flex vis=visible op=1
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.border-border.ring-offset-background.placeholder:text-muted-foreground.focus-visible:ring-ring[role=combobox][data-state=closed] rect=[59,520 67x28] pos=static transform=none disp=flex vis=visible op=1
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: button.touch-hitbox.flex.h-7.min-w-0[data-state=closed] rect=[388,520 69x28] pos=relative transform=none disp=flex vis=visible op=1
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.fixed.inset-0.top-[var(--app-banner-height,0px)].z-50[data-state=open] rect=[0,0 480x579] pos=fixed transform=none disp=block vis=visible op=1
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div#radix-_r_i_.fixed.inset-x-0.bottom-0.z-50[role=dialog][data-state=open] rect=[0,87 480x492] pos=fixed transform=none disp=flex vis=visible op=1
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: SCROLLABLES:
-11-29 16:18:05.658  5957  5979 I ArenaWebViewLocked: div.scroll-fade-bottom.max-h-[37rem].min-h-0.w-full rect=[16,155 448x408] sh=945 ch=408 top=0
-11-29 16:18:07.748  5957  5979 I ArenaWebViewLocked: diagnosis [state-5 after swipe inside dialog]
-11-29 16:18:07.748  5957  5979 I ArenaWebViewLocked: viewport 480x579 scrollY=0 doc 579 client 579 overflow html=visible/visible body=hidden/hidden bodyPos=relative atBottomCenter=div#radix-_r_i_:Connectors
-11-29 16:18:07.748  5957  5979 I ArenaWebViewLocked: 
-11-29 16:18:07.748  5957  5979 I ArenaWebViewLocked: Connect services s atCenter=p
-11-29 16:18:07.878  5957  5979 I ArenaWebViewLocked: diagnosis diagnosis complete
-11-29 16:18:08.332  5957  6253 V ArenaWebViewLocked: egress tunnel browser-intake-us3-datadoghq.com
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: start with policy:
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: start=https://arena.ai/
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow arena.ai  // The product itself (canonical host).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow www.arena.ai  // Canonical alternate host for the same site.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow auth.arena.ai [resource-only]  // First-party authentication endpoint; serves no page at its root (HTTP 404).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow cdn.arena.ai [resource-only]  // First-party static asset CDN; serves no page at its root (HTTP 404).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow indexable.arena.ai [resource-only]  // Pre-rendered content/social images; serves no page at its root (HTTP 404).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow agent.arena.ai  // Agent Mode first-party endpoint (redirects to /agent).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow code.arena.ai  // Code/artifact endpoint (redirects to /code).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow help.arena.ai  // First-party help centre (linked from the site).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow status.arena.ai  // First-party status page (linked from the site).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow trust.arena.ai  // First-party trust/compliance centre (linked from the site).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow accounts.google.com [sign-in page]  // Google's account/sign-in pages - the "Continue with Google" hand-off. Displayed only as a page, only while the user is signing in.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow ssl.gstatic.com [resource-only]  // Google's static asset host: sub-resources only, never a page. No path restriction because the paths are content-hashed and change without notice.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow www.gstatic.com [resource-only]  // Google's static asset host (identity UI bundles under /_/mss/, images, gsi, reCAPTCHA): sub-resources only, never a page.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow apis.google.com [resource-only] paths=[/js/, /gsi/, /_/]  // Google's client-side identity/gapi scripts loaded by the sign-in hand-off.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow fonts.gstatic.com [resource-only] paths=[/s/]  // Web font files used by Google's pages (cosmetic only).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow lh3.googleusercontent.com [resource-only] paths=[/a/]  // Account avatars in the site's account menu (images only).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow www.google.com [resource-only] paths=[/recaptcha/]  // reCAPTCHA widget assets only - never Google search, accounts or APIs, and never a page.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow www.recaptcha.net [resource-only] paths=[/recaptcha/]  // reCAPTCHA assets on the alternate domain Google documents for restricted networks.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow challenges.cloudflare.com [resource-only] paths=[/turnstile/, /cdn-cgi/challenge-platform/]  // Cloudflare Turnstile widget assets and the challenge frame Cloudflare actually renders the widget in (its own documentation shows the iframe comes from /cdn-cgi/challenge-platform/) - never a page.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow github.com [connector sign-in window only] paths=[/login/oauth/authorize, /login]  // GitHub OAuth authorize/login screens (the live authorize URL redirects to /login).
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow github.githubassets.com [resource-only]  // GitHub's content-hashed login/consent assets; sub-resources and frames only.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow api.notion.com [connector sign-in window only] paths=[/v1/oauth/authorize]  // Notion's documented OAuth authorization endpoint.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow app.notion.com [connector sign-in window only] paths=[/install-integration]  // The Notion install/consent screen the live authorize endpoint redirects to.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow www.notion.so [connector sign-in window only] paths=[/login, /logout]  // Notion's account login screen when a workspace sign-in is required.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow linear.app [connector sign-in window only] paths=[/oauth/authorize, /login]  // Linear's documented OAuth authorize endpoint and its login screen.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow api.supabase.com [connector sign-in window only] paths=[/v1/oauth/authorize]  // Supabase's documented integration OAuth authorization endpoint.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow supabase.com [connector sign-in window only] paths=[/login]  // Supabase dashboard login screen when connecting an account.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow vercel.com [connector sign-in window only] paths=[/oauth/authorize, /login]  // Vercel's documented OAuth authorization endpoint and login screen.
+11-29 16:25:16.200  6310  6310 I ArenaWebViewLocked: allow www.dropbox.com [connector sign-in window only] paths=[/oauth2/authorize, /oauth2/authorize_error, /login]  // Dropbox OAuth consent, its error page, and the login screen.
+11-29 16:25:17.208  6310  6310 I ArenaWebViewLocked: egress guard ready: every WebView connection now goes through 127.0.0.1:38293
+11-29 16:25:17.210  6310  6310 I ArenaWebViewLocked: load (startup): arena.ai
+11-29 16:25:17.453  6310  6337 I ArenaWebViewLocked: diagnosis device px=480x579 density=160 densityF=1.0
+11-29 16:25:17.453  6310  6337 I ArenaWebViewLocked: diagnosis webview package: PackageInfo{72a19fb com.google.android.webview}
+11-29 16:25:17.455  6310  6337 I ArenaWebViewLocked: diagnosis loaded https://arena.ai/
+11-29 16:25:17.692  6310  6440 V ArenaWebViewLocked: egress tunnel arena.ai
+11-29 16:25:18.227  6310  6473 V ArenaWebViewLocked: egress tunnel www.google.com
+11-29 16:25:18.939  6310  6479 V ArenaWebViewLocked: egress tunnel www.googletagmanager.com
+11-29 16:25:18.971  6310  6480 V ArenaWebViewLocked: egress tunnel static.cloudflareinsights.com
+11-29 16:25:22.637  6310  6310 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092:1
+11-29 16:25:22.703  6310  6498 V ArenaWebViewLocked: egress tunnel www.gstatic.com
+11-29 16:25:22.911  6310  6310 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://arena.ai/_next/static/immutable/chunks/3adw99vuwl677.js:7
+11-29 16:25:23.095  6310  6310 D ArenaWebViewLocked: console: Visit ID: 01a22820-1d95-7199-bc7d-e085052d7e4f @https://arena.ai/_next/static/immutable/chunks/05u1t88w6sq4k.js:53
+11-29 16:25:23.282  6310  6310 D ArenaWebViewLocked: console: The resource https://arena.ai/_next/static/immutable/chunks/1nu7ocq9ow0_a.js was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @https://arena.ai/:0
+11-29 16:25:23.282  6310  6310 D ArenaWebViewLocked: console: The resource https://www.googletagmanager.com/gtag/js?id=G-L5C4D55WJJ was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @https://arena.ai/:0
+11-29 16:25:23.282  6310  6310 D ArenaWebViewLocked: console: The resource https://arena.ai/_next/static/immutable/chunks/0ztb00qdwr8xe.js was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @https://arena.ai/:0
+11-29 16:25:23.340  6310  6515 V ArenaWebViewLocked: egress tunnel www.gstatic.com
+11-29 16:25:23.344  6310  6511 V ArenaWebViewLocked: egress tunnel browser-intake-us3-datadoghq.com
+11-29 16:25:24.533  6310  6310 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://arena.ai/rpc/static/web-vitals.js?v=1.360.0:1
+11-29 16:25:24.580  6310  6523 V ArenaWebViewLocked: egress tunnel content-autofill.googleapis.com
+11-29 16:25:25.364  6310  6529 V ArenaWebViewLocked: egress tunnel www.google-analytics.com
+11-29 16:25:25.364  6310  6533 V ArenaWebViewLocked: egress tunnel www.google-analytics.com
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: diagnosis [state-1 initial]
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: viewport 480x579 scrollY=0 vvScale=1
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: doc 579 body 579 client 579 vv 480x579
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: overflow html=visible/visible body=hidden auto/auto bodyPos=static bodyTransform=none
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: atBottomCenter: div.relative.w-full.max-w-2xl.pb-6 rect=[16,273 448x306] text=Build a website
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: Generate images
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: Search t
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: atCenter: a.body-sm.text-text-primary.hover:bg-surface-tertiary.flex
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: elementCount 186
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: BELOW-FOLD:
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: div.flex.w-full.justify-between.gap-4 rect=[17,513 446x41] pos=static text=Chat
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: 
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: ChatCompare and test the latest mo
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: div.me-1.flex.min-w-0.items-center rect=[23,520 147x28] pos=static text=Chat
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: 
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: ChatCompare and test the latest mo
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: button.touch-hitbox.flex.size-8.flex-none[data-state=closed] rect=[23,518 32x32] pos=relative text=
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: button.border-border.ring-offset-background.placeholder:text-muted-foreground.focus-visible:ring-ring[role=combobox][data-state=closed] rect=[59,520 59x28] pos=static text=Chat
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: button.group.flex.flex-none.items-center[data-state=closed] rect=[122,520 48x28] pos=static text=
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: div.flex.items-center.h-7.gap-1 rect=[388,520 69x28] pos=static text=Model
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: button.touch-hitbox.flex.h-7.min-w-0[data-state=closed] rect=[388,520 69x28] pos=relative text=Model
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: span.truncate rect=[396,524 39x20] pos=static text=Model
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: FIXED-OR-STICKY:
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: 
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: DIALOG-CANDIDATES:
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: button.touch-hitbox.flex.size-8.flex-none[data-state=closed] rect=[23,518 32x32] pos=relative transform=none disp=flex vis=visible op=1
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: button.border-border.ring-offset-background.placeholder:text-muted-foreground.focus-visible:ring-ring[role=combobox][data-state=closed] rect=[59,520 59x28] pos=static transform=none disp=flex vis=visible op=1
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: button.group.flex.flex-none.items-center[data-state=closed] rect=[122,520 48x28] pos=static transform=none disp=flex vis=visible op=1
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: button.touch-hitbox.flex.h-7.min-w-0[data-state=closed] rect=[388,520 69x28] pos=relative transform=none disp=flex vis=visible op=1
+11-29 16:25:31.696  6310  6337 I ArenaWebViewLocked: SCROLLABLES:
+11-29 16:25:33.902  6310  6337 I ArenaWebViewLocked: diagnosis [state-2 after first swipe]
+11-29 16:25:33.902  6310  6337 I ArenaWebViewLocked: viewport 480x579 scrollY=0 doc 579 client 579 overflow html=visible/visible body=hidden auto/auto bodyPos=static atBottomCenter=div:Build a website
+11-29 16:25:33.902  6310  6337 I ArenaWebViewLocked: Generate image atCenter=a
+11-29 16:25:36.000  6310  6337 I ArenaWebViewLocked: diagnosis [state-3 after second swipe]
+11-29 16:25:36.000  6310  6337 I ArenaWebViewLocked: viewport 480x579 scrollY=0 doc 579 client 579 overflow html=visible/visible body=hidden auto/auto bodyPos=static atBottomCenter=div:Build a website
+11-29 16:25:36.000  6310  6337 I ArenaWebViewLocked: Generate image atCenter=a
+11-29 16:25:37.031  6310  6337 I ArenaWebViewLocked: diagnosis connect-row: NOT_FOUND
+11-29 16:25:37.032  6310  6337 I ArenaWebViewLocked: diagnosis connect row not found; skipping tap phases
+11-29 16:25:37.032  6310  6337 I ArenaWebViewLocked: diagnosis diagnosis complete
+11-29 16:25:37.424  6310  6538 V ArenaWebViewLocked: egress tunnel browser-intake-us3-datadoghq.com
