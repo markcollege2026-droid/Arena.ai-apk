@@ -84,7 +84,7 @@ public class ScreenDiagnosisTest {
             // immediately above the cut-off card.
             eval(scenario, "window.scrollTo(0, 0); 'ok'", null);
             Thread.sleep(900);
-            String found = eval(scenario, FINDER, null);
+            String found = evalOnce(scenario, FINDER);
             log("connect-row: " + found);
             if (found != null && found.matches("-?\\d+(,-?\\d+){7,}.*")) {
                 String[] parts = found.split(",");
