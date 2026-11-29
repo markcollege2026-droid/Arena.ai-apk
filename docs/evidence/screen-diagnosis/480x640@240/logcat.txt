@@ -1,0 +1,51 @@
+--------- beginning of main
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: start with policy:
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: start=https://arena.ai/
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow arena.ai  // The product itself (canonical host).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow www.arena.ai  // Canonical alternate host for the same site.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow auth.arena.ai [resource-only]  // First-party authentication endpoint; serves no page at its root (HTTP 404).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow cdn.arena.ai [resource-only]  // First-party static asset CDN; serves no page at its root (HTTP 404).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow indexable.arena.ai [resource-only]  // Pre-rendered content/social images; serves no page at its root (HTTP 404).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow agent.arena.ai  // Agent Mode first-party endpoint (redirects to /agent).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow code.arena.ai  // Code/artifact endpoint (redirects to /code).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow help.arena.ai  // First-party help centre (linked from the site).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow status.arena.ai  // First-party status page (linked from the site).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow trust.arena.ai  // First-party trust/compliance centre (linked from the site).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow accounts.google.com [sign-in page]  // Google's account/sign-in pages - the "Continue with Google" hand-off. Displayed only as a page, only while the user is signing in.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow ssl.gstatic.com [resource-only]  // Google's static asset host: sub-resources only, never a page. No path restriction because the paths are content-hashed and change without notice.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow www.gstatic.com [resource-only]  // Google's static asset host (identity UI bundles under /_/mss/, images, gsi, reCAPTCHA): sub-resources only, never a page.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow apis.google.com [resource-only] paths=[/js/, /gsi/, /_/]  // Google's client-side identity/gapi scripts loaded by the sign-in hand-off.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow fonts.gstatic.com [resource-only] paths=[/s/]  // Web font files used by Google's pages (cosmetic only).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow lh3.googleusercontent.com [resource-only] paths=[/a/]  // Account avatars in the site's account menu (images only).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow www.google.com [resource-only] paths=[/recaptcha/]  // reCAPTCHA widget assets only - never Google search, accounts or APIs, and never a page.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow www.recaptcha.net [resource-only] paths=[/recaptcha/]  // reCAPTCHA assets on the alternate domain Google documents for restricted networks.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow challenges.cloudflare.com [resource-only] paths=[/turnstile/, /cdn-cgi/challenge-platform/]  // Cloudflare Turnstile widget assets and the challenge frame Cloudflare actually renders the widget in (its own documentation shows the iframe comes from /cdn-cgi/challenge-platform/) - never a page.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow github.com [connector sign-in window only] paths=[/login/oauth/authorize, /login]  // GitHub OAuth authorize/login screens (the live authorize URL redirects to /login).
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow github.githubassets.com [resource-only]  // GitHub's content-hashed login/consent assets; sub-resources and frames only.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow api.notion.com [connector sign-in window only] paths=[/v1/oauth/authorize]  // Notion's documented OAuth authorization endpoint.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow app.notion.com [connector sign-in window only] paths=[/install-integration]  // The Notion install/consent screen the live authorize endpoint redirects to.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow www.notion.so [connector sign-in window only] paths=[/login, /logout]  // Notion's account login screen when a workspace sign-in is required.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow linear.app [connector sign-in window only] paths=[/oauth/authorize, /login]  // Linear's documented OAuth authorize endpoint and its login screen.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow api.supabase.com [connector sign-in window only] paths=[/v1/oauth/authorize]  // Supabase's documented integration OAuth authorization endpoint.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow supabase.com [connector sign-in window only] paths=[/login]  // Supabase dashboard login screen when connecting an account.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow vercel.com [connector sign-in window only] paths=[/oauth/authorize, /login]  // Vercel's documented OAuth authorization endpoint and login screen.
+11-29 16:17:06.308  5603  5603 I ArenaWebViewLocked: allow www.dropbox.com [connector sign-in window only] paths=[/oauth2/authorize, /oauth2/authorize_error, /login]  // Dropbox OAuth consent, its error page, and the login screen.
+11-29 16:17:07.265  5603  5603 I ArenaWebViewLocked: egress guard ready: every WebView connection now goes through 127.0.0.1:36797
+11-29 16:17:07.269  5603  5603 I ArenaWebViewLocked: load (startup): arena.ai
+11-29 16:17:07.411  5603  5715 V ArenaWebViewLocked: egress tunnel arena.ai
+11-29 16:17:07.461  5603  5622 I ArenaWebViewLocked: diagnosis device px=480x604 density=240 densityF=1.5
+11-29 16:17:07.461  5603  5622 I ArenaWebViewLocked: diagnosis webview package: PackageInfo{2db19e4 com.google.android.webview}
+11-29 16:17:07.551  5603  5622 I ArenaWebViewLocked: diagnosis loaded https://arena.ai/
+11-29 16:17:07.946  5603  5741 V ArenaWebViewLocked: egress tunnel www.google.com
+11-29 16:17:08.482  5603  5748 V ArenaWebViewLocked: egress tunnel www.googletagmanager.com
+11-29 16:17:08.577  5603  5753 V ArenaWebViewLocked: egress tunnel static.cloudflareinsights.com
+11-29 16:17:09.554  5603  5603 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092:1
+11-29 16:17:11.436  5603  5832 V ArenaWebViewLocked: egress tunnel www.gstatic.com
+11-29 16:17:11.649  5603  5603 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://arena.ai/_next/static/immutable/chunks/3adw99vuwl677.js:7
+11-29 16:17:11.827  5603  5603 D ArenaWebViewLocked: console: Visit ID: 01a22818-9e92-71df-80c8-9c116ec260f4 @https://arena.ai/_next/static/immutable/chunks/05u1t88w6sq4k.js:53
+11-29 16:17:13.193  5603  5850 V ArenaWebViewLocked: egress tunnel browser-intake-us3-datadoghq.com
+11-29 16:17:13.620  5603  5864 V ArenaWebViewLocked: egress tunnel www.google-analytics.com
+11-29 16:17:13.625  5603  5860 V ArenaWebViewLocked: egress tunnel www.google-analytics.com
+11-29 16:17:14.141  5603  5866 V ArenaWebViewLocked: egress tunnel www.gstatic.com
+11-29 16:17:14.205  5603  5603 D ArenaWebViewLocked: console: Deprecated API for given entry type. @https://arena.ai/rpc/static/web-vitals.js?v=1.360.0:1
+11-29 16:17:14.279  5603  5872 V ArenaWebViewLocked: egress tunnel content-autofill.googleapis.com
