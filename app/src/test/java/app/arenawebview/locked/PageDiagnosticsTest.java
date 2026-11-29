@@ -70,7 +70,8 @@ public class PageDiagnosticsTest {
         assertEquals("tab\there", PageDiagnostics.unquote("\"tab\\there\""));
         assertEquals("quote\"and\\slash", PageDiagnostics.unquote("\"quote\\\"and\\\\slash\""));
         assertEquals("snowman", "\u2603", PageDiagnostics.unquote("\"\\u2603\""));
-        assertEquals("trailing", PageDiagnostics.unquote("\"trailing"));
+        assertEquals("an unbalanced quote is not JSON: returned as-is",
+                "\"trailing", PageDiagnostics.unquote("\"trailing"));
         assertEquals("", PageDiagnostics.unquote("\"\""));
     }
 }
