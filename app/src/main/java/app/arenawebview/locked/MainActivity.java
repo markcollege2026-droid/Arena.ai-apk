@@ -18,7 +18,9 @@ import android.os.SystemClock;
 import android.text.InputType;
 import android.util.Base64;
 import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -116,6 +118,22 @@ public class MainActivity extends Activity implements GuardHost {
     private static final long VOLUME_UP_WINDOW_MS = 2000L;
     private long lastVolumeUpMs;
     private int volumeUpTaps;
+
+    /**
+     * How long three fingers must rest on the screen to trigger page diagnostics. Chosen to be far
+     * longer than a page's own multi-touch (zoom, two-finger scroll) and far shorter than anything
+     * a site binds to a hold.
+     */
+    private static final long DIAGNOSTIC_HOLD_MS = 500L;
+    /** Movement that cancels the three-finger diagnostic gesture, in dp. */
+    private static final float DIAGNOSTIC_SLOP_DP = 24f;
+    /** Diagnostics will not re-arm within this window, so one deliberate gesture fires once. */
+    private static final long DIAGNOSTIC_REARM_MS = 3000L;
+    private boolean diagnosticGestureActive;
+    private float diagnosticStartRawX;
+    private float diagnosticStartRawY;
+    private long lastDiagnosticsAt;
+    private final Runnable diagnosticFire = this::firePageDiagnosticsFromGesture;
     private Runnable refreshSpinnerTimeout;
     private ValueCallback<Uri[]> pendingFilePathCallback;
 
@@ -352,6 +370,71 @@ public class MainActivity extends Activity implements GuardHost {
         if (handler != null && refreshSpinnerTimeout != null) {
             handler.removeCallbacks(refreshSpinnerTimeout);
         }
+    }
+
+    /**
+     * Three fingers resting on the screen for half a second copies a page-diagnostics report.
+     * Observed, never consumed: the page still gets every touch, which is also why this cannot
+     * be a single- or two-finger gesture - those belong to the site. Devices without a volume
+     * rocker (the mini phone this was reported on) have no other button to spare.
+     */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        // Three fingers resting on the screen for half a second copies a page-diagnostics report.
+        // Observed, never consumed: the page still gets every touch, which is also why this cannot
+        // be a single-finger or two-finger gesture - those belong to the site. Devices without a
+        // volume rocker (the mini phone this was reported on) have no other button to spare.
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (!diagnosticGestureActive && event.getPointerCount() >= 3
+                        && SystemClock.elapsedRealtime() - lastDiagnosticsAt > DIAGNOSTIC_REARM_MS) {
+                    diagnosticGestureActive = true;
+                    diagnosticStartRawX = event.getRawX();
+                    diagnosticStartRawY = event.getRawY();
+                    handler.postDelayed(diagnosticFire, DIAGNOSTIC_HOLD_MS);
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (diagnosticGestureActive
+                        && Math.hypot(event.getRawX() - diagnosticStartRawX,
+                                event.getRawY() - diagnosticStartRawY) > slopPx()) {
+                    cancelDiagnosticGesture();
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (diagnosticGestureActive) {
+                    cancelDiagnosticGesture();
+                }
+                break;
+            default:
+                break;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    private void cancelDiagnosticGesture() {
+        handler.removeCallbacks(diagnosticFire);
+        diagnosticGestureActive = false;
+    }
+
+    private void firePageDiagnosticsFromGesture() {
+        if (!diagnosticGestureActive) {
+            return;
+        }
+        diagnosticGestureActive = false;
+        lastDiagnosticsAt = SystemClock.elapsedRealtime();
+        try {
+            root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        } catch (Throwable ignored) {
+            // Haptics are cosmetic; the toast that follows is the real confirmation.
+        }
+        runPageDiagnostics();
+    }
+
+    private float slopPx() {
+        return DIAGNOSTIC_SLOP_DP * getResources().getDisplayMetrics().density;
     }
 
     /**

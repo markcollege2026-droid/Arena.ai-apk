@@ -225,6 +225,17 @@ pull-to-refresh gesture, with a short dead zone so ordinary scrolling is not aff
 **Ctrl+R** or a keyboard's refresh key, or tap **Back to arena.ai** on the blocked/error overlay. Every
 one of these goes through the same verification as any other navigation (guarantee 25).
 
+### Reporting a layout problem
+
+Layout bugs can depend on the exact device, screen size, WebView build and signed-in page state,
+which CI cannot reproduce. To capture all of that from the device itself: **rest three fingers on
+the screen for half a second** (a haptic tick confirms it), or press volume-up three times quickly on
+devices that have a volume rocker. A report is copied to the clipboard — app, device and WebView
+facts plus the live page's own geometry (viewport, document, elements below the fold, positioned and
+dialog-like elements, scroll containers, what sits under the positions being pointed at). Paste it
+into the issue. The probe is read-only: it changes nothing, sends nothing, and the gesture is
+observed, never consumed — the page still receives every touch.
+
 ### Non-goals
 
 * No bypassing Arena.ai authentication, CAPTCHA or access restrictions.
