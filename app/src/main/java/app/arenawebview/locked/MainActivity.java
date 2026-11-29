@@ -57,6 +57,7 @@ import app.arenawebview.locked.web.ArenaWebChromeClient;
 import app.arenawebview.locked.web.ArenaWebViewClient;
 import app.arenawebview.locked.web.EgressGuard;
 import app.arenawebview.locked.web.GuardHost;
+import app.arenawebview.locked.web.PageDiagnostics;
 import app.arenawebview.locked.web.WebViewHardening;
 
 /**
@@ -110,6 +111,11 @@ public class MainActivity extends Activity implements GuardHost {
     private WebView webView;
     private ArenaWebChromeClient chromeClient;
     private StatusOverlay overlay;
+
+    /** Window within which three volume-up presses count as the diagnostics gesture. */
+    private static final long VOLUME_UP_WINDOW_MS = 2000L;
+    private long lastVolumeUpMs;
+    private int volumeUpTaps;
     private Runnable refreshSpinnerTimeout;
     private ValueCallback<Uri[]> pendingFilePathCallback;
 
@@ -361,7 +367,60 @@ public class MainActivity extends Activity implements GuardHost {
             }
             return true;
         }
+        // Three quick volume-up presses copy a full page-diagnostics report (app, device, live page
+        // geometry) to the clipboard. Volume keys are observed, never consumed: the volume rocker
+        // keeps doing what it always did.
+        if (event != null && event.getAction() == KeyEvent.ACTION_DOWN
+                && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP
+                && event.getRepeatCount() == 0) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastVolumeUpMs > VOLUME_UP_WINDOW_MS) {
+                volumeUpTaps = 0;
+            }
+            lastVolumeUpMs = now;
+            volumeUpTaps++;
+            if (volumeUpTaps >= 3) {
+                volumeUpTaps = 0;
+                runPageDiagnostics();
+            }
+        }
         return super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * Gathers everything needed to debug a layout report from this exact device: the app and
+     * device facts, then the geometry the page itself sees. The dump runs in the page that is on
+     * screen right now - including a half-open dialog - and lands in the clipboard, ready to paste
+     * into a report.
+     */
+    private void runPageDiagnostics() {
+        String header = "arena-webview-locked page diagnostics\n"
+                + PageDiagnostics.describeDevice(this, webView) + '\n';
+        Log.i(TAG, "page diagnostics requested");
+        if (webView == null) {
+            copyReportToClipboard(header + "\n(no web view)");
+            return;
+        }
+        webView.evaluateJavascript(PageDiagnostics.script(), value -> {
+            String page = PageDiagnostics.unquote(value);
+            String report = header
+                    + "\n=== page ===\n"
+                    + (page == null ? "(no result)" : page);
+            Log.i(TAG, report);
+            copyReportToClipboard(report);
+        });
+    }
+
+    private void copyReportToClipboard(String report) {
+        try {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("arena-webview-locked", report));
+                onMessage(getString(R.string.page_diagnostics_copied));
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "clipboard failed", t);
+        }
     }
 
     private static boolean isReloadKey(KeyEvent event) {

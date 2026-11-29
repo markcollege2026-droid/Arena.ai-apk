@@ -121,7 +121,7 @@ jobs:
               lines = [l for l in open(path, errors='replace').read().splitlines()
                        if 'diagnosis ' in l]
               text = '\n'.join(lines)[:6000] or '(no diagnosis lines)'
-              print(f"::notice title=Diagnosis {entry}::{esc(text)}')
+              print(f"::notice title=Diagnosis {entry}::{esc(text)}")
           for path in sorted(glob.glob(base + '/*/shots/ui-*.png')):
               entry = os.path.basename(os.path.dirname(os.path.dirname(path)))
               print(f"::notice title=Shot {entry}/{os.path.basename(path)}::present")
