@@ -69,7 +69,7 @@ public class PageDiagnosticsTest {
         assertEquals("a\nb", PageDiagnostics.unquote("\"a\\nb\""));
         assertEquals("tab\there", PageDiagnostics.unquote("\"tab\\there\""));
         assertEquals("quote\"and\\slash", PageDiagnostics.unquote("\"quote\\\"and\\\\slash\""));
-        assertEquals("snowman", PageDiagnostics.unquote("\"\\u2603\""));
+        assertEquals("snowman", "\u2603", PageDiagnostics.unquote("\"\\u2603\""));
         assertEquals("trailing", PageDiagnostics.unquote("\"trailing"));
         assertEquals("", PageDiagnostics.unquote("\"\""));
     }
