@@ -8,6 +8,13 @@ name: Screen size diagnosis
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - arena/c47799c2-arena-ai-apk
+    paths:
+      - .github/workflows/screen-diagnosis.yml
+      - app/src/androidTest/java/app/arenawebview/locked/ScreenDiagnosisTest.java
+      - scripts/screen-diagnosis.sh
 
 permissions:
   contents: write
