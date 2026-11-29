@@ -22,6 +22,8 @@ set -o pipefail
   --stacktrace 2>&1 | tee "$EVIDENCE/gradle.log"
 GRADLE_EXIT="${PIPESTATUS[0]}"
 adb logcat -d -s ArenaWebViewLocked:V > "$EVIDENCE/logcat.txt" || true
+adb logcat -d -b crash > "$EVIDENCE/logcat-crash.txt" || true
+adb logcat -d -t 1200 > "$EVIDENCE/logcat-recent.txt" || true
 mkdir -p "$EVIDENCE/shots"
 for f in $(adb shell ls /data/local/tmp/ 2>/dev/null | tr -d '\r' | grep '^ui-' || true); do
   adb pull "/data/local/tmp/$f" "$EVIDENCE/shots/$f" >/dev/null 2>&1 || true
