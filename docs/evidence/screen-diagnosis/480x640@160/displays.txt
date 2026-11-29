@@ -3,20 +3,20 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
     init=1080x2340 440dpi mMinSizeOfResizeableTaskDp=220 base=480x640 160dpi cur=480x640 app=480x579 rng=480x432-603x579
     deferred=false mLayoutNeeded=false mTouchExcludeRegion=SkRegion((0,0,480,640))
 
-  mLastOrientationSource=WindowedMagnification:0:31@35451316
-  deepestLastOrientationSource=ActivityRecord{e9bf353 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
-  overrideConfig={1.0 310mcc260mnc [en_US] ldltr sw480dp w480dp h579dp 160dpi nrml port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 480, 640) mAppBounds=Rect(0, 37 - 480, 616) mMaxBounds=Rect(0, 0 - 480, 640) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.4 s.390 fontWeightAdjustment=0}
-  mLayoutSeq=245
-  mCurrentFocus=Window{129fb8d u0 Application Not Responding: com.google.android.apps.nexuslauncher}
-  mFocusedApp=ActivityRecord{e9bf353 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+  mLastOrientationSource=WindowedMagnification:0:31@54327027
+  deepestLastOrientationSource=ActivityRecord{af8a90d u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+  overrideConfig={1.0 310mcc260mnc [en_US] ldltr sw480dp w480dp h579dp 160dpi nrml port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 480, 640) mAppBounds=Rect(0, 37 - 480, 616) mMaxBounds=Rect(0, 0 - 480, 640) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.4 s.381 fontWeightAdjustment=0}
+  mLayoutSeq=234
+  mCurrentFocus=Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+  mFocusedApp=ActivityRecord{af8a90d u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
 
   mHoldScreenWindow=null
-  mObscuringWindow=Window{2505c97 u0 com.android.systemui.wallpapers.ImageWallpaper}
+  mObscuringWindow=Window{e2e073f u0 com.android.systemui.wallpapers.ImageWallpaper}
   mLastWakeLockHoldingWindow=null
   mLastWakeLockObscuringWindow=null
 
   displayId=0
-  mWallpaperTarget=Window{b869f22 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+  mWallpaperTarget=Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
   mLastWallpaperX=0.0 mLastWallpaperY=0.5
 
   mSystemGestureExclusion=SkRegion()
@@ -66,19 +66,19 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
   Task display areas in top down Z order:
     TaskDisplayArea DefaultTaskDisplayArea
       overrideConfig={0.0 ?mcc0mnc ?localeList ?layoutDir ?swdp ?wdp ?hdp ?density ?lsize ?long ?ldr ?wideColorGamut ?orien ?uimode ?night ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 0, 0) mAppBounds=null mMaxBounds=Rect(0, 0 - 0, 0) mDisplayRotation=undefined mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=undefined} ?fontWeightAdjustment}
-      mPreferredTopFocusableRootTask=Task{7098152 #1 type=home}
-      mLastFocusedRootTask=Task{7098152 #1 type=home}
+      mPreferredTopFocusableRootTask=Task{318e29 #1 type=home}
+      mLastFocusedRootTask=Task{318e29 #1 type=home}
       Application tokens in top down Z order:
-      * Task{7098152 #1 type=home U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+      * Task{318e29 #1 type=home U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
         bounds=[0,0][480,640]
-        * Task{2d91ba1 #7 type=home I=com.google.android.apps.nexuslauncher/.NexusLauncherActivity U=0 rootTaskId=1 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+        * Task{dc53ed3 #7 type=home I=com.google.android.apps.nexuslauncher/.NexusLauncherActivity U=0 rootTaskId=1 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
           bounds=[0,0][480,640]
-          * ActivityRecord{e9bf353 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
-      * Task{f76ed1d #2 type=undefined U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+          * ActivityRecord{af8a90d u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+      * Task{3339693 #2 type=undefined U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
         bounds=[0,0][480,640]
-        * Task{dee3ede #4 type=undefined U=0 rootTaskId=2 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+        * Task{b9f46c9 #4 type=undefined U=0 rootTaskId=2 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
           bounds=[0,2340][1080,3510]
-        * Task{19a3e19 #3 type=undefined U=0 rootTaskId=2 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+        * Task{d8a16d0 #3 type=undefined U=0 rootTaskId=2 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
           bounds=[0,0][480,640]
 
   no ScreenRotationAnimation 
@@ -101,26 +101,27 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
     mHdmiPlugged=false
     mLastBehavior=DEFAULT
     mShowingDream=false mDreamingLockscreen=false
-    mStatusBar=Window{b53a75d u0 StatusBar}
-    mExpandedPanel=Window{bbfa370 u0 NotificationShade}
+    mStatusBar=Window{8a6961e u0 StatusBar}
+    mExpandedPanel=Window{c12d55d u0 NotificationShade}
     isKeyguardShowing=false
-    mNavigationBar=Window{6829701 u0 NavigationBar0}
+    mNavigationBar=Window{eba31eb u0 NavigationBar0}
     mNavBarOpacityMode=2
     mNavigationBarCanMove=false
     mNavigationBarPosition=4
-    mLeftGestureHost=Window{6829701 u0 NavigationBar0}
-    mTopGestureHost=Window{b53a75d u0 StatusBar}
-    mRightGestureHost=Window{6829701 u0 NavigationBar0}
-    mBottomGestureHost=Window{6829701 u0 NavigationBar0}
-    mFocusedWindow=Window{129fb8d u0 Application Not Responding: com.google.android.apps.nexuslauncher}
-    mTopFullscreenOpaqueWindowState=Window{b869f22 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
-    mNavBarColorWindowCandidate=Window{129fb8d u0 Application Not Responding: com.google.android.apps.nexuslauncher}
-    mNavBarBackgroundWindow=Window{b869f22 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    mLeftGestureHost=Window{eba31eb u0 NavigationBar0}
+    mTopGestureHost=Window{8a6961e u0 StatusBar}
+    mRightGestureHost=Window{eba31eb u0 NavigationBar0}
+    mBottomGestureHost=Window{eba31eb u0 NavigationBar0}
+    mFocusedWindow=Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    mTopFullscreenOpaqueWindowState=Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    mSystemBarColorApps={ActivityRecord{af8a90d u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}}
+    mNavBarColorWindowCandidate=Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    mNavBarBackgroundWindow=Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
     mLastStatusBarAppearanceRegions=
       AppearanceRegion{ bounds=[0,0][480,640]}
     mLastLetterboxDetails=
     mStatusBarBackgroundWindows=
-      Window{b869f22 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+      Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
     mTopIsFullscreen=false
     mForceShowNavigationBarEnabled=false mAllowLockscreenWhenOn=false
     mRemoteInsetsControllerControlsSystemBars=false
@@ -134,7 +135,7 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
       mSwipeStartThreshold=Rect(24, 49 - 24, 24)
       mSwipeDistanceThreshold=24
     Looper state:
-      Looper (android.ui, tid 22) {8eea15f}
+      Looper (android.ui, tid 22) {2bb621a}
         (Total messages: 0, polling=true, quitting=false)
 
   DisplayRotation
@@ -156,7 +157,7 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
         mLastFilteredX=0.0
         mLastFilteredY=9.776321
         mLastFilteredZ=0.812345
-        mLastFilteredTimestampNanos=197982337817 (15.265446ms ago)
+        mLastFilteredTimestampNanos=158183991497 (61.046207ms ago)
         mTiltHistory={last: 5.0}
         mFlat=false
         mSwinging=false
@@ -172,7 +173,7 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
     mFixedToUserRotation=false
 
   InputConsumers:
-    name=recents_animation_input_consumer pid=1099 user=UserHandle{0}
+    name=recents_animation_input_consumer pid=1080 user=UserHandle{0}
 
   WindowInsetsStateController
     InsetsState
@@ -182,77 +183,76 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
       mRoundedCornerFrame=Rect(0, 0 - 0, 0)
       mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(354, 0 - 436, 37) rotation=0}
       mDisplayShape=DisplayShape{ spec=-1084927657 displayWidth=1080 displayHeight=2340 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}
-        InsetsSource id=ddeb0001 type=navigationBars frame=[0,616][480,640] visible=true flags=SUPPRESS_SCRIM insetsRoundedCornerFrame=false
-        InsetsSource id=ddeb0004 type=systemGestures frame=[0,0][30,640] visible=true flags= insetsRoundedCornerFrame=false
-        InsetsSource id=ddeb0005 type=mandatorySystemGestures frame=[0,608][480,640] visible=true flags= insetsRoundedCornerFrame=false
-        InsetsSource id=ddeb0006 type=tappableElement frame=[0,0][0,0] visible=true flags= insetsRoundedCornerFrame=false
-        InsetsSource id=ddeb0024 type=systemGestures frame=[450,0][480,640] visible=true flags= insetsRoundedCornerFrame=false
-        InsetsSource id=e4a50000 type=statusBars frame=[0,0][480,37] visible=true flags= insetsRoundedCornerFrame=false
-        InsetsSource id=e4a50005 type=mandatorySystemGestures frame=[0,0][480,70] visible=true flags= insetsRoundedCornerFrame=false
-        InsetsSource id=e4a50006 type=tappableElement frame=[0,0][480,37] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=95df0000 type=statusBars frame=[0,0][480,37] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=95df0005 type=mandatorySystemGestures frame=[0,0][480,70] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=95df0006 type=tappableElement frame=[0,0][480,37] visible=true flags= insetsRoundedCornerFrame=false
         InsetsSource id=3 type=ime frame=[0,0][0,0] visible=false flags= insetsRoundedCornerFrame=false
         InsetsSource id=27 type=displayCutout frame=[0,0][480,37] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=38f40001 type=navigationBars frame=[0,616][480,640] visible=true flags=SUPPRESS_SCRIM insetsRoundedCornerFrame=false
+        InsetsSource id=38f40004 type=systemGestures frame=[0,0][30,640] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=38f40005 type=mandatorySystemGestures frame=[0,608][480,640] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=38f40006 type=tappableElement frame=[0,0][0,0] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=38f40024 type=systemGestures frame=[450,0][480,640] visible=true flags= insetsRoundedCornerFrame=false
     Control map:
-      Window{b4335c9 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}:
+      Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}:
         InsetsSourceControl: {3 mType=ime mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=0, right=0, bottom=0}}
-      Window{129fb8d u0 Application Not Responding: com.google.android.apps.nexuslauncher}:
-        InsetsSourceControl: {ddeb0001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 592) mInsetsHint=Insets{left=0, top=0, right=0, bottom=24}}
-        InsetsSourceControl: {e4a50000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=37, right=0, bottom=0}}
+        InsetsSourceControl: {95df0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=37, right=0, bottom=0}}
+        InsetsSourceControl: {38f40001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 592) mInsetsHint=Insets{left=0, top=0, right=0, bottom=24}}
     InsetsSourceProviders:
+      InsetsSourceProvider
+        mSource=InsetsSource id=38f40024 type=systemGestures frame=[450,0][480,640] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(450, 0 - 480, 640)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{eba31eb u0 NavigationBar0}
+      InsetsSourceProvider
+        mSource=InsetsSource id=38f40006 type=tappableElement frame=[0,0][0,0] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 0 - 0, 0)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{eba31eb u0 NavigationBar0}
+      InsetsSourceProvider
+        mSource=InsetsSource id=38f40005 type=mandatorySystemGestures frame=[0,608][480,640] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 608 - 480, 640)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{eba31eb u0 NavigationBar0}
+      InsetsSourceProvider
+        mSource=InsetsSource id=38f40004 type=systemGestures frame=[0,0][30,640] visible=true flags= insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 0 - 30, 640)
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{eba31eb u0 NavigationBar0}
+      InsetsSourceProvider
+        mSource=InsetsSource id=38f40001 type=navigationBars frame=[0,616][480,640] visible=true flags=SUPPRESS_SCRIM insetsRoundedCornerFrame=false
+        mSourceFrame=Rect(0, 616 - 480, 640)
+        mOverrideFrames={2011=Rect(0, 592 - 480, 640)}
+        mControl=InsetsSourceControl mId=38f40001 mType=navigationBars mLeash=Surface(name=Surface(name=eba31eb NavigationBar0)/@0xef87749 - animation-leash of insets_animation)/@0xdc3096b mInitiallyVisible=true mSurfacePosition=Point(0, 592) mInsetsHint=Insets{left=0, top=0, right=0, bottom=24} mSkipAnimationOnce=false
+        mIsLeashReadyForDispatching=true
+        mWindowContainer=Window{eba31eb u0 NavigationBar0}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=eba31eb NavigationBar0)/@0xef87749 - animation-leash of insets_animation)/@0xdc3096b
+        mControlTarget=Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
       ImeInsetsSourceProvider
         mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visible=false flags= insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 508 - 480, 640)
-        mControl=InsetsSourceControl mId=3 mType=ime mLeash=Surface(name=Surface(name=57d22f5 InputMethod)/@0x2d80c4 - animation-leash of insets_animation)/@0x158fedf mInitiallyVisible=false mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=0, right=0, bottom=0} mSkipAnimationOnce=false
+        mControl=InsetsSourceControl mId=3 mType=ime mLeash=Surface(name=Surface(name=6982dd5 InputMethod)/@0x345fb78 - animation-leash of insets_animation)/@0xcabccc8 mInitiallyVisible=false mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=0, right=0, bottom=0} mSkipAnimationOnce=false
         mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{57d22f5 u0 InputMethod}
-        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=57d22f5 InputMethod)/@0x2d80c4 - animation-leash of insets_animation)/@0x158fedf
-        mControlTarget=Window{b4335c9 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+        mWindowContainer=Window{6982dd5 u0 InputMethod}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=6982dd5 InputMethod)/@0x345fb78 - animation-leash of insets_animation)/@0xcabccc8
+        mControlTarget=Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
         mImeShowing=false
       InsetsSourceProvider
-        mSource=InsetsSource id=e4a50006 type=tappableElement frame=[0,0][480,37] visible=true flags= insetsRoundedCornerFrame=false
+        mSource=InsetsSource id=95df0006 type=tappableElement frame=[0,0][480,37] visible=true flags= insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 0 - 480, 37)
         mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{b53a75d u0 StatusBar}
+        mWindowContainer=Window{8a6961e u0 StatusBar}
       InsetsSourceProvider
-        mSource=InsetsSource id=e4a50005 type=mandatorySystemGestures frame=[0,0][480,70] visible=true flags= insetsRoundedCornerFrame=false
+        mSource=InsetsSource id=95df0005 type=mandatorySystemGestures frame=[0,0][480,70] visible=true flags= insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 0 - 480, 70)
         mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{b53a75d u0 StatusBar}
+        mWindowContainer=Window{8a6961e u0 StatusBar}
       InsetsSourceProvider
-        mSource=InsetsSource id=e4a50000 type=statusBars frame=[0,0][480,37] visible=true flags= insetsRoundedCornerFrame=false
+        mSource=InsetsSource id=95df0000 type=statusBars frame=[0,0][480,37] visible=true flags= insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 0 - 480, 37)
-        mControl=InsetsSourceControl mId=e4a50000 mType=statusBars mLeash=Surface(name=Surface(name=b53a75d StatusBar)/@0xff96515 - animation-leash of insets_animation)/@0x6a72c mInitiallyVisible=true mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=37, right=0, bottom=0} mSkipAnimationOnce=false
+        mControl=InsetsSourceControl mId=95df0000 mType=statusBars mLeash=Surface(name=Surface(name=8a6961e StatusBar)/@0xa72cc1b - animation-leash of insets_animation)/@0x83b5161 mInitiallyVisible=true mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=37, right=0, bottom=0} mSkipAnimationOnce=false
         mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{b53a75d u0 StatusBar}
-        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=b53a75d StatusBar)/@0xff96515 - animation-leash of insets_animation)/@0x6a72c
-        mControlTarget=Window{129fb8d u0 Application Not Responding: com.google.android.apps.nexuslauncher}
-      InsetsSourceProvider
-        mSource=InsetsSource id=ddeb0024 type=systemGestures frame=[450,0][480,640] visible=true flags= insetsRoundedCornerFrame=false
-        mSourceFrame=Rect(450, 0 - 480, 640)
-        mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{6829701 u0 NavigationBar0}
-      InsetsSourceProvider
-        mSource=InsetsSource id=ddeb0006 type=tappableElement frame=[0,0][0,0] visible=true flags= insetsRoundedCornerFrame=false
-        mSourceFrame=Rect(0, 0 - 0, 0)
-        mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{6829701 u0 NavigationBar0}
-      InsetsSourceProvider
-        mSource=InsetsSource id=ddeb0005 type=mandatorySystemGestures frame=[0,608][480,640] visible=true flags= insetsRoundedCornerFrame=false
-        mSourceFrame=Rect(0, 608 - 480, 640)
-        mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{6829701 u0 NavigationBar0}
-      InsetsSourceProvider
-        mSource=InsetsSource id=ddeb0004 type=systemGestures frame=[0,0][30,640] visible=true flags= insetsRoundedCornerFrame=false
-        mSourceFrame=Rect(0, 0 - 30, 640)
-        mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{6829701 u0 NavigationBar0}
-      InsetsSourceProvider
-        mSource=InsetsSource id=ddeb0001 type=navigationBars frame=[0,616][480,640] visible=true flags=SUPPRESS_SCRIM insetsRoundedCornerFrame=false
-        mSourceFrame=Rect(0, 616 - 480, 640)
-        mOverrideFrames={2011=Rect(0, 592 - 480, 640)}
-        mControl=InsetsSourceControl mId=ddeb0001 mType=navigationBars mLeash=Surface(name=Surface(name=6829701 NavigationBar0)/@0xd3d2efa - animation-leash of insets_animation)/@0x1ccc5f5 mInitiallyVisible=true mSurfacePosition=Point(0, 592) mInsetsHint=Insets{left=0, top=0, right=0, bottom=24} mSkipAnimationOnce=false
-        mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{6829701 u0 NavigationBar0}
-        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=6829701 NavigationBar0)/@0xd3d2efa - animation-leash of insets_animation)/@0x1ccc5f5
-        mControlTarget=Window{129fb8d u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+        mWindowContainer=Window{8a6961e u0 StatusBar}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=8a6961e StatusBar)/@0xa72cc1b - animation-leash of insets_animation)/@0x83b5161
+        mControlTarget=Window{9f1e4d1 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
 
