@@ -1,0 +1,12 @@
+# Live markup snapshot
+Run: https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46282467352
+UTC: 2026-11-29 16:10:18
+
+## Viewport declaration
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+
+## Context around 'Connect more apps'
+(marker absent from server-rendered HTML; the control is client-rendered)
+
+## Class names that look dialog/sheet/fixed related
+ease-spring fixed z-10 hidden w-[--sidebar-width] transition-[left,right,width,border-color] [transition-duration:var(--sidebar-close-duration)] group-data-[state=expanded]:[transition-duration:var(--sidebar-open-duration)] md:flex start-0 group-data-[collapsible=offcanvas]:start-[calc(var(--sidebar-width)*-1)] border-border-faint group-data-[collapsible=icon]:w-[--sidebar-width-icon] group-data-[side=left]:border-r group-data-[side=right]:border-l bottom-0 top-[var(--autoeval-banner-height,0px)]
