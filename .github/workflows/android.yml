@@ -174,7 +174,10 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          ( ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease --stacktrace; echo $? > /tmp/gradle-exit ) 2>&1 | tee /tmp/gradle-build.log
+          test "$(cat /tmp/gradle-exit)" = 0
 
       - name: Verify the release APK
         run: |
@@ -229,6 +232,13 @@ jobs:
                        l.startswith(('package:', 'sdkVersion:', 'targetSdkVersion:',
                                      'launchable-activity:', 'uses-permission:', 'application:'))]
               print('::notice title=Release APK badging::' + esc('\n'.join(lines[:25])))
+          # The build itself failed: surface the Gradle tail so the failure is readable from the
+          # Checks API without downloading the raw log.
+          if os.path.exists('/tmp/gradle-build.log'):
+              failed = not os.path.exists('/tmp/gradle-exit') or open('/tmp/gradle-exit').read().strip() != '0'
+              if failed:
+                  tail = open('/tmp/gradle-build.log', errors='replace').read()[-4000:]
+                  print('::error title=Gradle build failed::' + esc(tail))
           PY
 
       - name: Upload APKs

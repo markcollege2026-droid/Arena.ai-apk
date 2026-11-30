@@ -53,8 +53,8 @@ public class LayoutGuardTest {
                     display: flex;
                     flex-direction: column;
                   }
-                  #hero { height: 340px; }
-                  #composer { height: 140px; }
+                  #hero { height: 340px; flex-shrink: 0; }
+                  #composer { height: 140px; flex-shrink: 0; }
                 </style></head>
                 <body>
                   <div id="shell">
