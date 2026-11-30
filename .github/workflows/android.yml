@@ -176,7 +176,18 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           set -o pipefail
-          ( ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease --stacktrace; echo $? > /tmp/gradle-exit ) 2>&1 | tee /tmp/gradle-build.log
+          run_build() {
+            ( ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease --stacktrace; echo $? > /tmp/gradle-exit ) 2>&1 | tee /tmp/gradle-build.log
+          }
+          run_build
+          # Maven Central and Google's Maven mirror occasionally answer 429 to a shared runner
+          # (observed twice on this workflow). That is not a build failure; retry once, slowly.
+          if [ "$(cat /tmp/gradle-exit)" != "0" ] \
+             && grep -qE "status code 429|Could not (GET|HEAD) " /tmp/gradle-build.log; then
+            echo "::warning title=Transient dependency-store failure::Upstream answered 429/transport error; retrying the build once after 60 s"
+            sleep 60
+            run_build
+          fi
           test "$(cat /tmp/gradle-exit)" = 0
 
       - name: Verify the release APK

@@ -80,12 +80,15 @@ public class TurnstileProbeTest {
             String token = null;
             long scriptDurationMs = -1;
             long tokenAtMs = -1;
+            String lastPageState = "?";
+            String lastResourceCount = "?";
+            String lastChallengeResources = "-";
             final long deadline = System.currentTimeMillis() + WIDGET_TIMEOUT_MS;
             while (System.currentTimeMillis() < deadline && token == null && error == null) {
                 String probe = evalOnce(scenario, PROBE);
                 if (probe != null && !probe.isEmpty()) {
-                    String[] parts = probe.split(";");
-                    if (parts.length == 5) {
+                    String[] parts = probe.split(";", -1);
+                    if (parts.length >= 5) {
                         scriptLoaded |= "1".equals(parts[0]);
                         widgetRendered |= "1".equals(parts[1]);
                         if ("1".equals(parts[0]) && scriptDurationMs < 0) {
@@ -102,6 +105,11 @@ public class TurnstileProbeTest {
                         if (!"0".equals(parts[4])) {
                             error = parts[4];
                         }
+                        if (parts.length >= 8) {
+                            lastPageState = "probe=" + parts[5] + " readyState=" + parts[6];
+                            lastResourceCount = parts[7];
+                            lastChallengeResources = parts.length > 8 ? parts[8] : "-";
+                        }
                     }
                 }
                 if (token == null && error == null) {
@@ -114,7 +122,11 @@ public class TurnstileProbeTest {
                     + " widgetRendered=" + widgetRendered
                     + " token=" + (token == null ? "none" : "received")
                     + " tokenAtMs=" + tokenAtMs
-                    + " error=" + (error == null ? "none" : error));
+                    + " error=" + (error == null ? "none" : error)
+                    + " pageUrl=" + webView.getUrl()
+                    + " pageState=" + lastPageState
+                    + " resources=" + lastResourceCount
+                    + " challengeResources=" + lastChallengeResources);
 
             if (!scriptLoaded && !widgetRendered) {
                 // Same honest-offline convention as LiveArenaSmokeTest: the runner could not reach
@@ -178,6 +190,14 @@ public class TurnstileProbeTest {
                     script = Math.round(entries[i].duration);
                   }
                 }
+                var page = document.getElementById('probe') ? '1' : '0';
+                var chall = [];
+                var res = performance.getEntriesByType('resource');
+                for (var j = 0; j < res.length; j++) {
+                  if (res[j].name.indexOf('challenges.cloudflare.com') >= 0) {
+                    chall.push(res[j].name.split('?')[0].slice(0, 90));
+                  }
+                }
                 var iframe = document.querySelector('#probe iframe');
                 // Turnstile places its response input at (or next to) the widget container.
                 var tokenInput = document.querySelector(
@@ -185,9 +205,11 @@ public class TurnstileProbeTest {
                 var token = (tokenInput && tokenInput.value) ? tokenInput.value : '';
                 var err = window.arenaTSError || '0';
                 return [script >= 0 ? '1' : '0', iframe ? '1' : '0', String(script),
-                  token ? token : '0', err].join(';');
+                  token ? token : '0', err, page, document.readyState,
+                  String(res.length), chall.slice(0, 4).join(',')].join(';');
               } catch (e) {
-                return '0;0;-1;0;probe-error:' + (e && e.message ? e.message : e);
+                return '0;0;-1;0;probe-error:' + (e && e.message ? e.message : e)
+                  + ';;' + document.readyState;
               }
             })()
             """;
@@ -200,14 +222,16 @@ public class TurnstileProbeTest {
         long deadline = System.currentTimeMillis() + SITE_TIMEOUT_MS;
         while (System.currentTimeMillis() < deadline) {
             final AtomicReference<String> url = new AtomicReference<>();
+            final AtomicReference<Integer> progress = new AtomicReference<>(0);
             scenario.onActivity(activity -> {
                 WebView webView = activity.findViewById(R.id.arena_webview);
                 if (webView != null) {
                     url.set(webView.getUrl());
+                    progress.set(webView.getProgress());
                 }
             });
             String u = url.get();
-            if (u != null && u.startsWith("https://arena.ai/")) {
+            if (u != null && u.startsWith("https://arena.ai/") && progress.get() >= 100) {
                 return true;
             }
             Thread.sleep(600);
