@@ -273,7 +273,8 @@ public class TurnstileProbeTest {
                     chall.push(res[j].name.split('?')[0].slice(0, 90));
                   }
                 }
-                var iframe = document.querySelector('#probe iframe');
+                // Turnstile may insert its frame at (not inside) the container.
+                var iframe = document.querySelector('iframe[src*=challenges.cloudflare.com]');
                 // Turnstile places its response input at (or next to) the widget container.
                 var tokenInput = document.querySelector(
                   'input[name="cf-turnstile-response"], #mirror');
