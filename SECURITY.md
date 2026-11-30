@@ -15,7 +15,7 @@ ad/tracker blocking beyond refusing hosts that are not Arena AI), not a sandbox 
 *arena.ai* (the site is trusted to the extent that it is the site the user asked for), and not a defence
 against a rooted/compromised device or a malicious WebView build.
 
-**Sign-in, connectors and CAPTCHA (1.1.0-1.4.0).** Arena AI offers sign-in with a Google account and
+**Sign-in, connectors and CAPTCHA (1.1.0-1.4.3).** Arena AI offers sign-in with a Google account and
 Agent Mode can connect external apps, so this build allows Google's account host and the *exact audited
 OAuth paths* of a small set of providers in one in-app window. It allows the reCAPTCHA/Turnstile
 *widget assets* so a challenge can be displayed and answered by the user. The app does not touch

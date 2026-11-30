@@ -1,5 +1,48 @@
 # Test report
 
+## 1.4.3 - reachable layouts on small screens and in-app page diagnostics
+
+**Authoritative run:** [46402142866](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46402142866)
+on `arena/c47799c2-arena-ai-apk` (pushed HEAD `d55d2f8`), every job green. All work and all validation
+were done through GitHub Actions; no local build was used as a substitute.
+
+| Suite | Where | Result |
+| --- | --- | --- |
+| Security core, URL/egress fuzz, connector policy pins, layout-guard source pins, diagnostics decoding | JVM, JDK 17 (`unit-tests`) | **2810 test cases, 0 failed** (`JVM suite` check annotation) |
+| APK build and shipped-APK inspection | `build-apk` | release `versionCode 9`, `versionName 1.4.3`, targetSdk 35, launcher activity present, only `INTERNET` + `ACCESS_NETWORK_STATE`, not debuggable; sha256 `17468aa24bd195e846ba361d83181f695140495f62b467469cfcfd2260251990` (release), `6710d55447714dce66bf7b3fcf971ccf99f0f2eae641c16d9d793a15d5a64adb` (debug) |
+| Guards on a real WebView | API 34 emulator (`instrumented-tests`) | **63 test cases, 0 failed**, including `LayoutGuardTest`: a page with a full-height `overflow-y: hidden` shell and non-shrinkable content - the structure the reported device showed - measures `clips|doc-fixed|cut` before the guard and `unlocked|scrolls|visible|visible|recorded` after it |
+| Scrollability | API 34 emulator, three sizes (`responsive-tests`) | **3/3 passed** (`720x1280`, `1280x720`, `800x1280`), nine-field probe per size as in the 1.4.0 run |
+
+### What the small-screen fix verified
+
+The reported failure (Qin F21 Pro, 480x640 physical, 369x465 CSS viewport): the agent page's app shell
+clips instead of scrolling, so the composer hangs below the fold unreachable. Evidence chain:
+
+1. **On-device page diagnostics** (the new in-app probe, `1.4.1`): the user-captured dump showed
+   `doc 465 = client 465` (the document cannot scroll), an empty `SCROLLABLES` list, no fixed or
+   sticky elements, and the composer block measured down to y=594 in a 465-tall viewport - the top
+   edge visible at the screen bottom was the composer, not a dialog.
+2. **CI reproduction at the same geometry** (`screen-diagnosis.yml`, runs
+   [46282851959](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46282851959) and
+   [46283550608](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46283550608)):
+   `ScreenDiagnosisTest` drove the live page with real touch events at 480x640 at both plausible
+   densities, confirmed real-touch swipes do not move a non-scrolling document, and captured the
+   site's Radix bottom-sheet behaviour for reference (screenshots and DOM dumps committed under
+   `docs/evidence/screen-diagnosis/`).
+3. **The fix** (`ArenaWebViewClient.LAYOUT_GUARD_SCRIPT`): `LayoutGuardTest` reproduces the clipping
+   shell synthetically and asserts the guard unlocks it; `LayoutGuardScriptTest` pins where the guard
+   is injected (first-party product pages only), that it stands down while a modal is open, that it
+   only widens clipping along the clipped content's own ancestor chain, that it re-checks after
+   hydration, and that it gains no network/storage/DOM powers.
+4. **On-device confirmation**: after installing 1.4.3 the user confirmed the page scrolls and the
+   previously unreachable content is usable.
+
+CI cannot log in to an Arena account, so the signed-in page itself is exercised on the user's device;
+CI verifies the mechanism (detection, unlocking, no-op on healthy pages) on synthetic pages plus the
+live logged-out page at the same screen geometry.
+
+---
+
 ## 1.4.0 - Agent Mode connectors, live site audit and responsive pages
 
 **Authoritative run:** [45869528987](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/45869528987)

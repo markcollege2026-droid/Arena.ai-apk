@@ -29,9 +29,15 @@ even by pinch-zoom, because the layout viewport itself is only as tall as the sc
   `data-arena-layout-guard` (surfaced by the diagnostics probe) and re-checks after hydration.
 * **Validation.** `LayoutGuardTest` reproduces the clipping shell on an emulator and asserts the
   composer becomes reachable after the guard; `LayoutGuardScriptTest` pins the guard's source
-  invariants; `PageDiagnosticsTest` pins the probe. Run
-  [46287231263](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46287231263)
-  (1.4.2): 2804 JVM tests, instrumented and all three responsive jobs green.
+  invariants; `PageDiagnosticsTest` pins the probe. Authoritative run
+  [46402142866](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46402142866):
+  **2810 JVM tests, 63 instrumented tests, 0 failures**, all three responsive jobs green, build green.
+  The shipped release APK is `versionCode 9` / `versionName 1.4.3`, targetSdk 35, with only `INTERNET`
+  and `ACCESS_NETWORK_STATE`; sha256
+  `17468aa24bd195e846ba361d83181f695140495f62b467469cfcfd2260251990` (release) and
+  `6710d55447714dce66bf7b3fcf971ccf99f0f2eae641c16d9d793a15d5a64adb` (debug), attached to the run as
+  the `arena-webview-apk` artifact. The small-screen reproduction evidence (real touch events at
+  480x640, both densities) is committed under `docs/evidence/screen-diagnosis/`.
 
 ---
 

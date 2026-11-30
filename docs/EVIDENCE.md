@@ -1,11 +1,20 @@
 # Raw CI evidence
 
-**1.4.0 note (2026-11-26):** the current, authoritative evidence is the check-run annotations and
+**1.4.3 note (2026-11-29):** the current, authoritative evidence is the check-run annotations and
 uploaded artifacts of Actions run
+[46402142866](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46402142866)
+(2810 JVM tests, 63 instrumented tests, three responsive probes, APK checksums and badging), the
+small-screen reproduction evidence in `docs/evidence/screen-diagnosis/` (the reported 480x640 geometry
+driven with real touch events at both plausible densities), and the live site audit in
+`docs/evidence/site-audit/site-audit.md`. The 1.4.0 note and older excerpts below are retained as
+historical records.
+
+**1.4.0 note (2026-11-26):** the authoritative evidence for that build was the check-run annotations
+and uploaded artifacts of Actions run
 [45869528987](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/45869528987)
 (2801 JVM tests, 62 instrumented tests, three responsive probes, APK checksums), the responsive probe
 logs in `docs/evidence/responsive/`, and the live site audit in
-`docs/evidence/site-audit/site-audit.md`. The older excerpts below are retained as historical records.
+`docs/evidence/site-audit/site-audit.md`.
 
 ---
 
