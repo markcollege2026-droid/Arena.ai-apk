@@ -1,3 +1,123 @@
+# Release notes - Arena WebView (Locked) 1.4.4
+
+Tenth build (`versionCode 10`, `versionName 1.4.4`). Verification-path measurement and cleanup:
+`TurnstileProbeTest` runs a real Cloudflare Turnstile widget with Cloudflare's documented
+always-passes testing sitekey through the app's full production stack and measures it (216-253 ms
+script fetch through the loopback egress proxy across two runs, 5.2-5.75 s to the dummy token,
+three requests, zero policy refusals - the pinned challenge paths cover the widget's real production URLs). The sidebar
+guard's DOM observer now coalesces rescans to one per 200 ms instead of rescanning on every
+mutation. Dead code removed (unused imports, an unreferenced string resource) and MainActivity's
+two clipboard helpers unified. The Build APK job retries once on the demonstrated Maven-Central 429
+infrastructure flake, and a suite that reports no test cases at all (the demonstrated emulator
+"0 test cases" flake) is retried once by scripts/instrumented-run.sh and the responsive probe
+before the run is allowed to fail - real test failures are never retried. Full investigation,
+before/after test results and the deliberately-untouched
+items: [docs/TURNSTILE_PERF_REPORT.md](TURNSTILE_PERF_REPORT.md).
+
+---
+
+# Release notes - Arena WebView (Locked) 1.4.3
+
+Ninth build (`versionCode 9`, `versionName 1.4.3`), together with 1.4.1/1.4.2 (`versionCode` 7/8).
+These builds address a reported layout failure on a small phone: on a 480x640 screen (369x465 CSS
+viewport) the bottom of the agent page showed only the top edge of a card, and nothing could bring
+the rest into view. The page's own diagnostics (captured with the new in-app probe) showed why: the
+site's app shell is a fixed-height container that *clips* instead of scrolling. The document reports
+`scrollHeight == clientHeight`, nothing in the page is scrollable, and the composer - the chat input
+and the Agent/Model toolbar, the only way to use the product - hangs below the fold, unreachable
+even by pinch-zoom, because the layout viewport itself is only as tall as the screen.
+
+## What is new in 1.4.1 - 1.4.3
+
+* **In-app page diagnostics (`1.4.1`, `1.4.2`).** A read-only probe that runs in whatever page is on
+  screen and reports the geometry the page itself sees: viewport, document, everything below the
+  fold, every positioned/dialog-like element, every scroll container, and what sits under the screen
+  positions being pointed at. Trigger: rest three fingers on the screen for half a second (a haptic
+  tick confirms it), or press volume-up three times quickly on devices that have a volume rocker -
+  the Qin F21 Pro this was reported on has none, hence the gesture. The report is copied to the
+  clipboard. The probe changes nothing, sends nothing; the gesture is observed, never consumed.
+* **Small-screen layout guard (`1.4.3`).** `ArenaWebViewClient.LAYOUT_GUARD_SCRIPT`, injected on
+  first-party product pages alongside the existing sidebar guard, detects the exact failure above -
+  visible in-flow content below the reachable document extent on a page whose document cannot
+  scroll - and turns the clipping containers along that content's own ancestor chain into
+  scrollable ones (`overflow-y: auto !important`, marked for idempotency). Pages whose document
+  scrolls are untouched; so are pages whose content is reachable through an inner scroller; and so
+  is any page while a modal dialog is open, so the site's own scroll-lock is never fought. The guard
+  has no network, storage or DOM-rewriting powers, records its outcome in
+  `data-arena-layout-guard` (surfaced by the diagnostics probe) and re-checks after hydration.
+* **Validation.** `LayoutGuardTest` reproduces the clipping shell on an emulator and asserts the
+  composer becomes reachable after the guard; `LayoutGuardScriptTest` pins the guard's source
+  invariants; `PageDiagnosticsTest` pins the probe. Authoritative run
+  [46402142866](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46402142866):
+  **2810 JVM tests, 63 instrumented tests, 0 failures**, all three responsive jobs green, build green.
+  The shipped release APK is `versionCode 9` / `versionName 1.4.3`, targetSdk 35, with only `INTERNET`
+  and `ACCESS_NETWORK_STATE`; sha256
+  `17468aa24bd195e846ba361d83181f695140495f62b467469cfcfd2260251990` (release) and
+  `6710d55447714dce66bf7b3fcf971ccf99f0f2eae641c16d9d793a15d5a64adb` (debug), attached to the run as
+  the `arena-webview-apk` artifact. The small-screen reproduction evidence (real touch events at
+  480x640, both densities) is committed under `docs/evidence/screen-diagnosis/`.
+
+---
+
+# Release notes - Arena WebView (Locked) 1.4.0
+
+Sixth build (`versionCode 6`, `versionName 1.4.0`). This release is based on a fresh, Actions-only
+audit of the live site and its linked help/blog pages. It adds Agent Mode connector OAuth hand-offs
+in the existing in-app window, updates the host/pin set to the audited state, and measures that the
+enlarged Agent Mode page and its sidebar remain fully scrollable at three screen sizes.
+
+## What is new in 1.4.0
+
+* **Re-audited site set.** Main root, `/agent`, `/code`, `/history/search`, the changelog, `/about`,
+  `/blog`, blog posts, `/cms/` (redirect), `www.`, `agent.` and `code.` still resolve to the expected
+  first-party pages. Terms and privacy redirect to `help.arena.ai`, which remains reachable.
+  `auth.`, `cdn.` and `indexable.arena.ai` serve resources but their document roots return 404, so
+  they were moved to `Role.RESOURCE` (sub-resources/subdocuments only). `blog.arena.ai` and
+  `news.arena.ai` were removed: both return 522 and the site links the blog at `arena.ai/blog`.
+* **Agent Mode connectors.** Official documentation and the 2026-10-27 Arena blog post list GitHub,
+  Notion, Linear, Supabase, Vercel, Dropbox and Google Workspace (Drive/Docs/Sheets/Slides, Gmail,
+  Calendar). 1.4.0 adds `Role.CONNECTOR` entries with exact paths for the OAuth authorize/login/consent
+  URLs that the CI audit confirmed on the live providers, plus provider assets as resource-only.
+  Google Workspace continues through the existing `accounts.google.com` entry. Connector hand-offs are
+  kept in the single in-app OAuth window across provider login, Arena staging/callback and follow-up
+  provider pages, so `window.opener`/`postMessage` can complete. The main WebView rejects connector
+  pages (`CONNECTOR_WINDOW_ONLY`). An Arena staging URL in a blank pop-up gets at most 8 seconds of
+  hidden grace; otherwise the normal one-WebView routing wins.
+* **Security impact and sandbox preservation.** No system browser, Custom Tab or external `startActivity`
+  was added. The egress guard, HTTPS-only rule, port-443-only tunnels, system-CA-only TLS config,
+  Safe Browsing, hardened WebView settings, CAPTCHA non-bypass and no-JavaScript-bridge invariants are
+  unchanged. The exception is *which URLs may be displayed in the one OAuth window*: exact connector
+  pages are added there and nowhere else. `network_security_config.xml` mirrors the audited hosts.
+* **Responsive verification.** `ResponsiveScrollTest` runs in CI at 720x1280, 1280x720 and 800x1280.
+  Every run reported `page-bottom-ok`, `sidebar-scrollable`, `sidebar-bottom-ok`, `no-overlap` and
+  `last-visible`: the 2400px page scrolls to its end and the last of ten sidebar conversations is
+  reachable; promo cards do not overlap thread groups. The workflow annotations and uploaded evidence
+  contain the raw probe, logcat and Gradle output for each size.
+* **Validation.** Actions run
+  [45869528987](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/45869528987):
+  2801 JVM tests, 62 instrumented tests and all three responsive jobs passed with 0 failures. The
+  shipped release APK is `versionCode 6` / `versionName 1.4.0`, targetSdk 35, with only `INTERNET`
+  and `ACCESS_NETWORK_STATE`; sha256
+  `e5ef275ff6c059cd1c313f0ef4be49f75a539bc010587b76108cf7fec50e068b`.
+
+## Known limitations / external requirements
+
+* A real connection still needs a logged-in Arena account, a provider account, the provider's live
+  consent screen, per-turn connector opt-in in Arena and network access to the pinned hosts. CI
+  verifies routing, policy and rendering with synthetic OAuth URLs; it cannot type a user's password
+  or approve a real consent screen.
+* Only the exact audited OAuth paths are displayable. A provider that changes its authorize/login
+  path, adds a new domain, or requires an unreviewed interstitial will be refused; update the allow-list
+  deliberately after a new audit.
+* Some Arena pages are protected by Cloudflare verification and the CI runner receives HTTP 403 on
+  `/leaderboard`; live sign-in probes depend on Google/Cloudflare serving a form to an embedded WebView.
+  This app does not solve or bypass those challenges - the user does.
+* Connected services' own APIs are reached as generic HTTPS sub-resources/`CONNECT` tunnels; their
+  *pages* are confined to the OAuth window, so a connector that tries to open its full web app as a
+  page will be refused by design.
+
+---
+
 # Release notes - Arena WebView (Locked) 1.3.1
 
 Fifth build (`versionCode 5`, `versionName 1.3.1`). It adds automatic removal of left-sidebar promotional

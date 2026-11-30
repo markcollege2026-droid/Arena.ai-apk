@@ -18,7 +18,9 @@ import android.os.SystemClock;
 import android.text.InputType;
 import android.util.Base64;
 import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -57,6 +59,7 @@ import app.arenawebview.locked.web.ArenaWebChromeClient;
 import app.arenawebview.locked.web.ArenaWebViewClient;
 import app.arenawebview.locked.web.EgressGuard;
 import app.arenawebview.locked.web.GuardHost;
+import app.arenawebview.locked.web.PageDiagnostics;
 import app.arenawebview.locked.web.WebViewHardening;
 
 /**
@@ -110,6 +113,27 @@ public class MainActivity extends Activity implements GuardHost {
     private WebView webView;
     private ArenaWebChromeClient chromeClient;
     private StatusOverlay overlay;
+
+    /** Window within which three volume-up presses count as the diagnostics gesture. */
+    private static final long VOLUME_UP_WINDOW_MS = 2000L;
+    private long lastVolumeUpMs;
+    private int volumeUpTaps;
+
+    /**
+     * How long three fingers must rest on the screen to trigger page diagnostics. Chosen to be far
+     * longer than a page's own multi-touch (zoom, two-finger scroll) and far shorter than anything
+     * a site binds to a hold.
+     */
+    private static final long DIAGNOSTIC_HOLD_MS = 500L;
+    /** Movement that cancels the three-finger diagnostic gesture, in dp. */
+    private static final float DIAGNOSTIC_SLOP_DP = 24f;
+    /** Diagnostics will not re-arm within this window, so one deliberate gesture fires once. */
+    private static final long DIAGNOSTIC_REARM_MS = 3000L;
+    private boolean diagnosticGestureActive;
+    private float diagnosticStartRawX;
+    private float diagnosticStartRawY;
+    private long lastDiagnosticsAt;
+    private final Runnable diagnosticFire = this::firePageDiagnosticsFromGesture;
     private Runnable refreshSpinnerTimeout;
     private ValueCallback<Uri[]> pendingFilePathCallback;
 
@@ -349,6 +373,71 @@ public class MainActivity extends Activity implements GuardHost {
     }
 
     /**
+     * Three fingers resting on the screen for half a second copies a page-diagnostics report.
+     * Observed, never consumed: the page still gets every touch, which is also why this cannot
+     * be a single- or two-finger gesture - those belong to the site. Devices without a volume
+     * rocker (the mini phone this was reported on) have no other button to spare.
+     */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        // Three fingers resting on the screen for half a second copies a page-diagnostics report.
+        // Observed, never consumed: the page still gets every touch, which is also why this cannot
+        // be a single-finger or two-finger gesture - those belong to the site. Devices without a
+        // volume rocker (the mini phone this was reported on) have no other button to spare.
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (!diagnosticGestureActive && event.getPointerCount() >= 3
+                        && SystemClock.elapsedRealtime() - lastDiagnosticsAt > DIAGNOSTIC_REARM_MS) {
+                    diagnosticGestureActive = true;
+                    diagnosticStartRawX = event.getRawX();
+                    diagnosticStartRawY = event.getRawY();
+                    handler.postDelayed(diagnosticFire, DIAGNOSTIC_HOLD_MS);
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (diagnosticGestureActive
+                        && Math.hypot(event.getRawX() - diagnosticStartRawX,
+                                event.getRawY() - diagnosticStartRawY) > slopPx()) {
+                    cancelDiagnosticGesture();
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (diagnosticGestureActive) {
+                    cancelDiagnosticGesture();
+                }
+                break;
+            default:
+                break;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    private void cancelDiagnosticGesture() {
+        handler.removeCallbacks(diagnosticFire);
+        diagnosticGestureActive = false;
+    }
+
+    private void firePageDiagnosticsFromGesture() {
+        if (!diagnosticGestureActive) {
+            return;
+        }
+        diagnosticGestureActive = false;
+        lastDiagnosticsAt = SystemClock.elapsedRealtime();
+        try {
+            root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        } catch (Throwable ignored) {
+            // Haptics are cosmetic; the toast that follows is the real confirmation.
+        }
+        runPageDiagnostics();
+    }
+
+    private float slopPx() {
+        return DIAGNOSTIC_SLOP_DP * getResources().getDisplayMetrics().density;
+    }
+
+    /**
      * F5, the dedicated refresh key and Ctrl+R reload, for keyboards and desktop-mode devices. Handled
      * here, ahead of the view hierarchy, because a focused WebView consumes key events for the page; the
      * whole press (down, repeats, up) is swallowed so the page never sees half of it.
@@ -361,7 +450,65 @@ public class MainActivity extends Activity implements GuardHost {
             }
             return true;
         }
+        // Three quick volume-up presses copy a full page-diagnostics report (app, device, live page
+        // geometry) to the clipboard. Volume keys are observed, never consumed: the volume rocker
+        // keeps doing what it always did.
+        if (event != null && event.getAction() == KeyEvent.ACTION_DOWN
+                && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP
+                && event.getRepeatCount() == 0) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastVolumeUpMs > VOLUME_UP_WINDOW_MS) {
+                volumeUpTaps = 0;
+            }
+            lastVolumeUpMs = now;
+            volumeUpTaps++;
+            if (volumeUpTaps >= 3) {
+                volumeUpTaps = 0;
+                runPageDiagnostics();
+            }
+        }
         return super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * Gathers everything needed to debug a layout report from this exact device: the app and
+     * device facts, then the geometry the page itself sees. The dump runs in the page that is on
+     * screen right now - including a half-open dialog - and lands in the clipboard, ready to paste
+     * into a report.
+     */
+    private void runPageDiagnostics() {
+        String header = "arena-webview-locked page diagnostics\n"
+                + PageDiagnostics.describeDevice(this, webView) + '\n';
+        Log.i(TAG, "page diagnostics requested");
+        if (webView == null) {
+            copyReportToClipboard(header + "\n(no web view)");
+            return;
+        }
+        webView.evaluateJavascript(PageDiagnostics.script(), value -> {
+            String page = PageDiagnostics.unquote(value);
+            String report = header
+                    + "\n=== page ===\n"
+                    + (page == null ? "(no result)" : page);
+            Log.i(TAG, report);
+            copyReportToClipboard(report);
+        });
+    }
+
+    private void copyReportToClipboard(String report) {
+        copyToClipboard(report, getString(R.string.page_diagnostics_copied));
+    }
+
+    /** One clipboard path for both diagnostics reports; failures are logged, never fatal. */
+    private void copyToClipboard(String report, String successMessage) {
+        try {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("arena-webview-locked", report));
+                onMessage(successMessage);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "clipboard failed", t);
+        }
     }
 
     private static boolean isReloadKey(KeyEvent event) {
@@ -1431,7 +1578,9 @@ public class MainActivity extends Activity implements GuardHost {
         if (current == null || current.isEmpty()) {
             return;
         }
-        PolicyResult result = policy.evaluateNavigation(current);
+        // The main view is stricter than the OAuth window: a connector provider's login page is fine
+        // inside that window, but must never be the page the user is left looking at.
+        PolicyResult result = policy.evaluatePrimaryDocument(current);
         if (result.isAllowed()) {
             return;
         }
@@ -1463,24 +1612,23 @@ public class MainActivity extends Activity implements GuardHost {
             return;
         }
         PolicyResult result = policy.evaluateNavigation(current);
-        if (result.isAllowed()) {
+        boolean handOffPage = result.isAllowed() && result.matchedEntry() != null
+                && (result.matchedEntry().isProduct() || result.matchedEntry().isSignIn()
+                || result.matchedEntry().isConnector());
+        if (handOffPage) {
             return;
         }
-        metrics.recordBlock(result.reason(), result.canonicalHost(), current);
-        Log.w(TAG, "sign-in window was on a non-approved URL, closing it: " + result.describe());
+        PolicyResult reported = result.isAllowed()
+                ? PolicyResult.block(app.arenawebview.locked.policy.BlockReason.DOCUMENT_NOT_ALLOWED,
+                        result.canonicalHost(), current, "not a sign-in or connector page")
+                : result;
+        metrics.recordBlock(reported.reason(), reported.canonicalHost(), current);
+        Log.w(TAG, "sign-in window was on a non-approved URL, closing it: " + reported.describe());
         closeSignInWindow("watchdog:" + (result.reason() == null ? "?" : result.reason().name()));
     }
 
     private void copyDiagnosticsToClipboard() {
-        try {
-            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("arena-webview-locked", diagnosticsReport()));
-                onMessage("Diagnostics copied");
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "clipboard failed", t);
-        }
+        copyToClipboard(diagnosticsReport(), "Diagnostics copied");
     }
 
     /** The report shown in logcat and copied by the "Copy diagnostics" button. */

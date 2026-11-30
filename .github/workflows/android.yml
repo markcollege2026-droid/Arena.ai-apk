@@ -21,6 +21,12 @@ on:
       - 'v*'
   pull_request:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Run all jobs, or only the responsive-screen matrix (for quick diagnosis).'
+        type: choice
+        default: all
+        options: [all, responsive]
 
 permissions:
   contents: write
@@ -31,6 +37,7 @@ concurrency:
 
 jobs:
   unit-tests:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'responsive'
     name: Unit tests (JVM)
     runs-on: ubuntu-latest
     steps:
@@ -55,7 +62,68 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:testDebugUnitTest --stacktrace 2>&1 | tee /tmp/unit-tests.log
+
+      - name: Summarise unit test results
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = failures = 0
+          for path in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError:
+                  continue
+              for case in root.iter('testcase'):
+                  total += 1
+                  if case.find('failure') is not None or case.find('error') is not None:
+                      failures += 1
+          print(f'::notice title=JVM suite::{total} test cases reported, {failures} failed')
+          PY
+
+      - name: Annotate unit test failures
+        if: failure()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, os, re, xml.etree.ElementTree as ET
+          def esc(msg):
+              return msg.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          def trim(text, limit=1800):
+              text = (text or '').strip()
+              return text if len(text) <= limit else text[-limit:]
+          total = failures = 0
+          for path in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError:
+                  continue
+              for case in root.iter('testcase'):
+                  total += 1
+                  problem = case.find('failure')
+                  if problem is None:
+                      problem = case.find('error')
+                  if problem is None:
+                      continue
+                  failures += 1
+                  if failures <= 12:
+                      message = (problem.get('message') or '') + '\n' + (problem.text or '')
+                      title = case.get('classname', '?').split('.')[-1] + '.' + case.get('name', '?')
+                      print(f'::error title={esc(title)}::{esc(trim(message))}')
+          print(f'::notice title=Unit tests::{total} cases reported, {failures} failed')
+          if os.path.exists('/tmp/unit-tests.log'):
+              log = open('/tmp/unit-tests.log', errors='replace').read()
+              lines = [l for l in log.splitlines()
+                       if re.search(r'error:|FAILED|What went wrong|Exception|Could not|Test failed|'
+                                    r'Execution failed|BUILD FAILED|FAILURE:', l)]
+              title = ('Unit tests did not report any cases' if total == 0
+                       else 'Gradle failed with no failing test cases')
+              print(f'::error title={title}::{esc(trim(chr(10).join(lines[-60:]) or log))}')
+          PY
 
       - name: Publish unit test results
         if: always()
@@ -69,6 +137,7 @@ jobs:
           retention-days: 30
 
   build-apk:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'responsive'
     name: Build APK
     runs-on: ubuntu-latest
     needs: unit-tests
@@ -105,7 +174,21 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          run_build() {
+            ( ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease --stacktrace; echo $? > /tmp/gradle-exit ) 2>&1 | tee /tmp/gradle-build.log
+          }
+          run_build
+          # Maven Central and Google's Maven mirror occasionally answer 429 to a shared runner
+          # (observed twice on this workflow). That is not a build failure; retry once, slowly.
+          if [ "$(cat /tmp/gradle-exit)" != "0" ] \
+             && grep -qE "status code 429|Could not (GET|HEAD) " /tmp/gradle-build.log; then
+            echo "::warning title=Transient dependency-store failure::Upstream answered 429/transport error; retrying the build once after 60 s"
+            sleep 60
+            run_build
+          fi
+          test "$(cat /tmp/gradle-exit)" = 0
 
       - name: Verify the release APK
         run: |
@@ -145,6 +228,30 @@ jobs:
           done
           cat APK-SHA256SUMS.txt
 
+      - name: Publish APK evidence as annotations
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          def esc(msg):
+              return msg.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          if os.path.exists('APK-SHA256SUMS.txt'):
+              print('::notice title=APK SHA-256 checksums::' + esc(open('APK-SHA256SUMS.txt').read().strip()))
+          if os.path.exists('apk-badging.txt'):
+              lines = [l for l in open('apk-badging.txt', errors='replace') if
+                       l.startswith(('package:', 'sdkVersion:', 'targetSdkVersion:',
+                                     'launchable-activity:', 'uses-permission:', 'application:'))]
+              print('::notice title=Release APK badging::' + esc('\n'.join(lines[:25])))
+          # The build itself failed: surface the Gradle tail so the failure is readable from the
+          # Checks API without downloading the raw log.
+          if os.path.exists('/tmp/gradle-build.log'):
+              failed = not os.path.exists('/tmp/gradle-exit') or open('/tmp/gradle-exit').read().strip() != '0'
+              if failed:
+                  tail = open('/tmp/gradle-build.log', errors='replace').read()[-4000:]
+                  print('::error title=Gradle build failed::' + esc(tail))
+          PY
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
@@ -158,6 +265,7 @@ jobs:
           retention-days: 90
 
   instrumented-tests:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'responsive'
     name: Instrumented tests (emulator)
     runs-on: ubuntu-latest
     needs: unit-tests
@@ -194,7 +302,7 @@ jobs:
             set -x
             mkdir -p docs/evidence
             adb logcat -c || true
-            ( ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace; echo $? > /tmp/gradle-exit ) 2>&1 | tee /tmp/gradle-instrumented.log
+            bash scripts/instrumented-run.sh 2>&1 | tee /tmp/gradle-instrumented.log
             test "$(cat /tmp/gradle-exit)" = 0 || echo "instrumented tests reported failures" > /tmp/instrumented-failed
             adb logcat -d -s ArenaWebViewLocked:V > docs/evidence/device-logcat.txt || true
             # Screenshot of the app as evidence of what it renders in this environment. The connected
@@ -287,6 +395,89 @@ jobs:
             app/build/reports/androidTests/connected/**
             app/build/outputs/androidTest-results/**
             docs/evidence/**
+          if-no-files-found: warn
+          retention-days: 30
+
+  responsive-tests:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'core'
+    name: Responsive tests (${{ matrix.screen }})
+    runs-on: ubuntu-latest
+    # No dependency on unit-tests: the responsive job must also be dispatchable on its own.
+    strategy:
+      fail-fast: false
+      matrix:
+        # Phone portrait, phone landscape and a small tablet. The app's main page grew with Agent Mode;
+        # this matrix measures that it still reaches the end and that the sidebar scrolls on all three.
+        screen: ['720x1280', '1280x720', '800x1280']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Record responsive job preflight
+        shell: bash
+        run: |
+          mkdir -p docs/evidence/responsive
+          printf 'screen=%s\ncwd=%s\n' '${{ matrix.screen }}' "$PWD" > docs/evidence/responsive/preflight.txt
+          ls -la docs/evidence/responsive
+
+      - name: Measure scrollability at ${{ matrix.screen }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: bash scripts/responsive-probe.sh ${{ matrix.screen }}
+      - name: Publish responsive probe as an annotation
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, os, re, xml.etree.ElementTree as ET
+          def esc(s):
+              return s.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::notice title=Responsive annotation step::ran')
+          for path in sorted(glob.glob('docs/evidence/responsive/*')):
+              text = open(path, errors='replace').read()[-1600:]
+              print(f'::notice title=Evidence {os.path.basename(path)}::{esc(text)}')
+          for path in sorted(glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)):
+              root = ET.parse(path).getroot()
+              for case in root.iter('testcase'):
+                  problem = case.find('failure') if case.find('failure') is not None else case.find('error')
+                  if problem is not None:
+                      msg = ((problem.get('message') or '') + '\n' + (problem.text or ''))[-1600:]
+                      print('::error title=Responsive test ' + case.get('name', '?') + '::' + esc(msg))
+          if not glob.glob('docs/evidence/responsive/*'):
+              print('::error title=Responsive evidence missing::No evidence files were produced')
+          PY
+
+      - name: Upload responsive evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: responsive-evidence-${{ matrix.screen }}
+          path: |
+            docs/evidence/responsive/**
+            app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/**
           if-no-files-found: warn
           retention-days: 30
 
