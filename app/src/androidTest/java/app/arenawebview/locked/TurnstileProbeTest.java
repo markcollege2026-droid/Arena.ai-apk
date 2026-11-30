@@ -5,9 +5,11 @@ import static org.junit.Assert.assertTrue;
 
 import android.util.Log;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -15,6 +17,11 @@ import org.junit.runner.RunWith;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+
+import app.arenawebview.locked.policy.ArenaAllowlist;
+import app.arenawebview.locked.web.ArenaWebViewClient;
+import app.arenawebview.locked.web.RecordingGuardHost;
+import app.arenawebview.locked.web.WebViewHardening;
 
 /**
  * Cloudflare Turnstile flow through the app's real stack, using Cloudflare's official
@@ -62,16 +69,44 @@ public class TurnstileProbeTest {
                 return;
             }
 
+            // A dedicated WebView, but in the app's own process: the process-wide egress proxy
+            // MainActivity installed covers every connection this view makes, and the real
+            // ArenaWebViewClient polices its sub-resources and iframes. (Loading probe HTML into
+            // the app's own primary WebView does not work: with a null history URL the current
+            // entry becomes a data: URL, which the app's watchdog rightly refuses, replacing the
+            // page - so the probe runs here instead, with the production policy stack attached.)
+            // Attached to the activity's own window (addContentView), so the page really
+            // renders and its network stack is live - the closest possible to the production
+            // view without loading probe HTML into the app's primary WebView itself.
             final AtomicReference<WebView> viewRef = new AtomicReference<>();
-            scenario.onActivity(activity -> viewRef.set(activity.findViewById(R.id.arena_webview)));
+            scenario.onActivity(activity -> {
+                RecordingGuardHost host = new RecordingGuardHost(
+                        ArenaAllowlist.productionConfig());
+                WebView view = new WebView(activity);
+                WebViewHardening.applyHardenedSettings(view.getSettings());
+                WebViewHardening.applyCookiePolicy(activity, view);
+                view.setWebViewClient(new ArenaWebViewClient(host));
+                FrameLayout container = new FrameLayout(activity);
+                android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+                int width = Math.min(dm.widthPixels, 480);
+                int height = Math.min(dm.heightPixels, 800);
+                container.addView(view, new FrameLayout.LayoutParams(width, height));
+                activity.addContentView(container,
+                        new FrameLayout.LayoutParams(width, height));
+                viewRef.set(view);
+            });
             final WebView webView = viewRef.get();
-            assertNotNull("primary web view must exist", webView);
+            assertNotNull("probe web view must exist", webView);
 
             final long startedAt = android.os.SystemClock.elapsedRealtime();
             final String html = page(TEST_SITEKEY);
-            scenario.onActivity(activity ->
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
                     webView.loadDataWithBaseURL("https://arena.ai/turnstile-probe", html,
-                            "text/html", "utf-8", null));
+                            "text/html", "utf-8", "https://arena.ai/turnstile-probe");
+                }
+            });
 
             // Poll the page: script fetched? widget iframe rendered? token? error callback?
             boolean scriptLoaded = false;
@@ -85,7 +120,7 @@ public class TurnstileProbeTest {
             String lastChallengeResources = "-";
             final long deadline = System.currentTimeMillis() + WIDGET_TIMEOUT_MS;
             while (System.currentTimeMillis() < deadline && token == null && error == null) {
-                String probe = evalOnce(scenario, PROBE);
+                String probe = evalOnce(webView, PROBE);
                 if (probe != null && !probe.isEmpty()) {
                     String[] parts = probe.split(";", -1);
                     if (parts.length >= 5) {
@@ -117,9 +152,14 @@ public class TurnstileProbeTest {
                 }
             }
 
-            // WebView methods must run on the main thread; read the URL through onActivity.
+            // WebView methods must run on the main thread.
             final AtomicReference<String> pageUrl = new AtomicReference<>("?");
-            scenario.onActivity(activity -> pageUrl.set(webView.getUrl()));
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    pageUrl.set(webView.getUrl());
+                }
+            });
             Log.i(TAG, "turnstile probe: scriptLoaded=" + scriptLoaded
                     + " scriptDurationMs=" + scriptDurationMs
                     + " widgetRendered=" + widgetRendered
@@ -151,12 +191,26 @@ public class TurnstileProbeTest {
                         token.trim().length() > 0);
             }
 
-            // Whatever the widget did, the app's own page must still be an arena.ai page.
-            scenario.onActivity(activity -> {
-                String current = webView.getUrl();
-                assertTrue("still on arena.ai after the challenge probe, was: " + current,
-                        current == null || current.isEmpty()
-                                || current.startsWith("https://arena.ai/"));
+            // Whatever the widget did, the probe page must still be an arena.ai page: a
+            // challenge can never become the app's own page.
+            final AtomicReference<String> finalUrl = new AtomicReference<>();
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    finalUrl.set(webView.getUrl());
+                }
+            });
+            String current = finalUrl.get();
+            assertTrue("still on arena.ai after the challenge probe, was: " + current,
+                    current == null || current.isEmpty()
+                            || current.startsWith("https://arena.ai/"));
+
+            // The probe view is not the app's primary view; destroy it on the main thread.
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    webView.destroy();
+                }
             });
         }
     }
@@ -242,20 +296,17 @@ public class TurnstileProbeTest {
         return false;
     }
 
-    private static String evalOnce(ActivityScenario<MainActivity> scenario, String js)
-            throws Exception {
+    private static String evalOnce(final WebView webView, String js) throws Exception {
         final CountDownLatch latch = new CountDownLatch(1);
         final AtomicReference<String> out = new AtomicReference<>();
-        scenario.onActivity(activity -> {
-            WebView webView = activity.findViewById(R.id.arena_webview);
-            if (webView == null) {
-                latch.countDown();
-                return;
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                webView.evaluateJavascript(js, value -> {
+                    out.set(value);
+                    latch.countDown();
+                });
             }
-            webView.evaluateJavascript(js, value -> {
-                out.set(value);
-                latch.countDown();
-            });
         });
         if (!latch.await(15, TimeUnit.SECONDS)) {
             return null;
