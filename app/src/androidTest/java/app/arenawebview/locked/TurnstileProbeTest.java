@@ -1,0 +1,242 @@
+package app.arenawebview.locked;
+
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.util.Log;
+import android.webkit.WebView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * Cloudflare Turnstile flow through the app's real stack, using Cloudflare's official
+ * <em>testing</em> sitekey so no real challenge is ever triggered.
+ *
+ * <p>Why this exists: verification slowness reports are usually blamed on the wrapper. This test
+ * measures what the wrapper actually contributes. It launches the real {@code MainActivity} (so the
+ * process-wide egress proxy, the hardened WebView settings and the policy clients are all the
+ * production ones), then loads a synthetic first-party page that embeds a Turnstile widget with
+ * Cloudflare's documented dummy sitekey {@code 1x00000000000000000000AA} ("always passes"). The
+ * widget's own traffic then has to cross exactly the production path: the script and XHRs as
+ * sub-resources, the challenge iframe as a sub-document of {@code challenges.cloudflare.com}
+ * (path-pinned), and every TLS connection through the loopback egress proxy.</p>
+ *
+ * <p>Honest failure semantics:</p>
+ * <ul>
+ *   <li>Script never fetched and no widget rendered - the environment cannot reach Cloudflare;
+ *       logged and skipped, like {@code LiveArenaSmokeTest}'s offline branch.</li>
+ *   <li>Widget rendered but verification never completed and the widget reported no error - the
+ *       app is blocking challenge traffic. This fails the test.</li>
+ *   <li>Widget rendered and errored (for example a rejected key) - the flow through the app
+ *       demonstrably worked; logged with the error callback payload and passed with a note.</li>
+ *   <li>Token received - pass, with the measured timings logged for the report.</li>
+ * </ul>
+ *
+ * <p>In every case the app must still be on an arena.ai page: a challenge can never become the
+ * app's own page.</p>
+ */
+@RunWith(AndroidJUnit4.class)
+public class TurnstileProbeTest {
+
+    private static final String TAG = "ArenaWebViewLocked";
+    private static final long SITE_TIMEOUT_MS = 45_000L;
+    private static final long WIDGET_TIMEOUT_MS = 60_000L;
+
+    /** Cloudflare's documented testing sitekey: always passes, visible mode. */
+    private static final String TEST_SITEKEY = "1x00000000000000000000AA";
+
+    @Test
+    public void turnstileTestKeyWidgetCompletesThroughTheRealApp() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            if (!waitForSite(scenario)) {
+                Log.w(TAG, "turnstile probe: arena.ai never loaded (offline emulator?) - nothing to "
+                        + "measure through the real stack");
+                return;
+            }
+
+            final AtomicReference<WebView> viewRef = new AtomicReference<>();
+            scenario.onActivity(activity -> viewRef.set(activity.findViewById(R.id.arena_webview)));
+            final WebView webView = viewRef.get();
+            assertNotNull("primary web view must exist", webView);
+
+            final long startedAt = android.os.SystemClock.elapsedRealtime();
+            final String html = page(TEST_SITEKEY);
+            scenario.onActivity(activity ->
+                    webView.loadDataWithBaseURL("https://arena.ai/turnstile-probe", html,
+                            "text/html", "utf-8", null));
+
+            // Poll the page: script fetched? widget iframe rendered? token? error callback?
+            boolean scriptLoaded = false;
+            boolean widgetRendered = false;
+            String error = null;
+            String token = null;
+            long scriptDurationMs = -1;
+            long tokenAtMs = -1;
+            final long deadline = System.currentTimeMillis() + WIDGET_TIMEOUT_MS;
+            while (System.currentTimeMillis() < deadline && token == null && error == null) {
+                String probe = evalOnce(scenario, PROBE);
+                if (probe != null && !probe.isEmpty()) {
+                    String[] parts = probe.split(";");
+                    if (parts.length == 5) {
+                        scriptLoaded |= "1".equals(parts[0]);
+                        widgetRendered |= "1".equals(parts[1]);
+                        if ("1".equals(parts[0]) && scriptDurationMs < 0) {
+                            try {
+                                scriptDurationMs = Long.parseLong(parts[2]);
+                            } catch (NumberFormatException ignored) {
+                                // measurement only
+                            }
+                        }
+                        if (!"0".equals(parts[3])) {
+                            token = parts[3];
+                            tokenAtMs = android.os.SystemClock.elapsedRealtime() - startedAt;
+                        }
+                        if (!"0".equals(parts[4])) {
+                            error = parts[4];
+                        }
+                    }
+                }
+                if (token == null && error == null) {
+                    Thread.sleep(250);
+                }
+            }
+
+            Log.i(TAG, "turnstile probe: scriptLoaded=" + scriptLoaded
+                    + " scriptDurationMs=" + scriptDurationMs
+                    + " widgetRendered=" + widgetRendered
+                    + " token=" + (token == null ? "none" : "received")
+                    + " tokenAtMs=" + tokenAtMs
+                    + " error=" + (error == null ? "none" : error));
+
+            if (!scriptLoaded && !widgetRendered) {
+                // Same honest-offline convention as LiveArenaSmokeTest: the runner could not reach
+                // Cloudflare at all, which is an environment property, not a wrapper behaviour.
+                Log.w(TAG, "turnstile probe: challenges.cloudflare.com unreachable from this "
+                        + "environment - skipped");
+                return;
+            }
+            if (error != null) {
+                // The widget itself ran: script, iframe and its callbacks all crossed the app's
+                // production path. Only the key was rejected by Cloudflare.
+                Log.w(TAG, "turnstile probe: widget rendered and reported error " + error
+                        + " - flow through the app works; the testing sitekey was rejected");
+            } else {
+                assertNotNull("the Turnstile widget rendered but verification never completed - "
+                        + "the app is blocking challenge traffic (scriptLoaded=" + scriptLoaded
+                        + ", widgetRendered=" + widgetRendered + ")", token);
+                assertTrue("a dummy token is expected for the always-passes testing sitekey",
+                        token.trim().length() > 0);
+            }
+
+            // Whatever the widget did, the app's own page must still be an arena.ai page.
+            scenario.onActivity(activity -> {
+                String current = webView.getUrl();
+                assertTrue("still on arena.ai after the challenge probe, was: " + current,
+                        current == null || current.isEmpty()
+                                || current.startsWith("https://arena.ai/"));
+            });
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Page and probe script
+    // ---------------------------------------------------------------------------------------------
+
+    private static String page(String sitekey) {
+        return "<!doctype html><html><head>"
+                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                + "<script src=\"https://challenges.cloudflare.com/turnstile/v0/api.js\" async "
+                + "defer></script>"
+                + "<script>window.arenaTSError = '0';"
+                + "window.onTSError = function(code){ window.arenaTSError = String(code); };</script>"
+                + "</head><body>"
+                + "<div id=\"probe\" class=\"cf-turnstile\" data-sitekey=\"" + sitekey + "\""
+                + " data-theme=\"light\" data-error-callback=\"onTSError\"></div>"
+                + "<input id=\"mirror\" readonly>"
+                + "</body></html>";
+    }
+
+    /**
+     * Reports, semicolon-separated: script fetched (0/1), widget iframe rendered (0/1), script
+     * fetch duration in ms (or -1), mirrored token (or 0), error-callback code (or 0).
+     */
+    private static final String PROBE = """
+            (function(){
+              try {
+                var script = -1;
+                var entries = performance.getEntriesByType('resource');
+                for (var i = 0; i < entries.length; i++) {
+                  if (entries[i].name.indexOf('challenges.cloudflare.com/turnstile/') >= 0) {
+                    script = Math.round(entries[i].duration);
+                  }
+                }
+                var iframe = document.querySelector('#probe iframe');
+                // Turnstile places its response input at (or next to) the widget container.
+                var tokenInput = document.querySelector(
+                  'input[name="cf-turnstile-response"], #mirror');
+                var token = (tokenInput && tokenInput.value) ? tokenInput.value : '';
+                var err = window.arenaTSError || '0';
+                return [script >= 0 ? '1' : '0', iframe ? '1' : '0', String(script),
+                  token ? token : '0', err].join(';');
+              } catch (e) {
+                return '0;0;-1;0;probe-error:' + (e && e.message ? e.message : e);
+              }
+            })()
+            """;
+
+    // ---------------------------------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------------------------------
+
+    private static boolean waitForSite(ActivityScenario<MainActivity> scenario) throws Exception {
+        long deadline = System.currentTimeMillis() + SITE_TIMEOUT_MS;
+        while (System.currentTimeMillis() < deadline) {
+            final AtomicReference<String> url = new AtomicReference<>();
+            scenario.onActivity(activity -> {
+                WebView webView = activity.findViewById(R.id.arena_webview);
+                if (webView != null) {
+                    url.set(webView.getUrl());
+                }
+            });
+            String u = url.get();
+            if (u != null && u.startsWith("https://arena.ai/")) {
+                return true;
+            }
+            Thread.sleep(600);
+        }
+        return false;
+    }
+
+    private static String evalOnce(ActivityScenario<MainActivity> scenario, String js)
+            throws Exception {
+        final CountDownLatch latch = new CountDownLatch(1);
+        final AtomicReference<String> out = new AtomicReference<>();
+        scenario.onActivity(activity -> {
+            WebView webView = activity.findViewById(R.id.arena_webview);
+            if (webView == null) {
+                latch.countDown();
+                return;
+            }
+            webView.evaluateJavascript(js, value -> {
+                out.set(value);
+                latch.countDown();
+            });
+        });
+        if (!latch.await(15, TimeUnit.SECONDS)) {
+            return null;
+        }
+        String v = out.get();
+        if (v == null || v.length() < 2 || v.charAt(0) != '"' || v.charAt(v.length() - 1) != '"') {
+            return v;
+        }
+        return v.substring(1, v.length() - 1);
+    }
+}

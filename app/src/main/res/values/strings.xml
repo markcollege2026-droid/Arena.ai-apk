@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Arena WebView (Locked)</string>
-    <string name="start_url">https://arena.ai/</string>
     <string name="overlay_title_blocked">Blocked by this app</string>
     <string name="overlay_title_error">Could not load arena.ai</string>
     <string name="overlay_reload">Back to arena.ai</string>

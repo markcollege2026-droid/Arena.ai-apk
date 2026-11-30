@@ -495,11 +495,16 @@ public class MainActivity extends Activity implements GuardHost {
     }
 
     private void copyReportToClipboard(String report) {
+        copyToClipboard(report, getString(R.string.page_diagnostics_copied));
+    }
+
+    /** One clipboard path for both diagnostics reports; failures are logged, never fatal. */
+    private void copyToClipboard(String report, String successMessage) {
         try {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (clipboard != null) {
                 clipboard.setPrimaryClip(ClipData.newPlainText("arena-webview-locked", report));
-                onMessage(getString(R.string.page_diagnostics_copied));
+                onMessage(successMessage);
             }
         } catch (Throwable t) {
             Log.w(TAG, "clipboard failed", t);
@@ -1623,15 +1628,7 @@ public class MainActivity extends Activity implements GuardHost {
     }
 
     private void copyDiagnosticsToClipboard() {
-        try {
-            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("arena-webview-locked", diagnosticsReport()));
-                onMessage("Diagnostics copied");
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "clipboard failed", t);
-        }
+        copyToClipboard(diagnosticsReport(), "Diagnostics copied");
     }
 
     /** The report shown in logcat and copied by the "Copy diagnostics" button. */

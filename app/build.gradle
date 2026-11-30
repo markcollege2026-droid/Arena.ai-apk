@@ -28,8 +28,8 @@ android {
         // a modern Chromium. 24 (Android 7.0) keeps the app usable on old hardware.
         minSdk 24
         targetSdk 35
-        versionCode 9
-        versionName '1.4.3'
+        versionCode 10
+        versionName '1.4.4'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 

@@ -54,6 +54,10 @@ public class ArenaWebViewClient extends WebViewClient {
      *     YouTube video promos) so they do not cover the sidebar on small screens, and
      * (2) enforce vertical scrollability on both the outer sidebar and the conversation history
      *     container so previous conversations are always reachable.
+     *
+     * <p>The first scan runs synchronously; later DOM mutations are coalesced into one rescan per
+     * 200&nbsp;ms, because a busy page (streaming output, a challenge widget inserting and updating
+     * nodes) mutates far more often than a rescan is needed.</p>
      */
     static final String SIDEBAR_GUARD_SCRIPT =
             "(function() {\n"
@@ -196,8 +200,14 @@ public class ArenaWebViewClient extends WebViewClient {
             + "    scanSidebar();\n"
             + "    if (!window.__arenaSidebarGuardInstalled) {\n"
             + "      window.__arenaSidebarGuardInstalled = true;\n"
+            + "      var rescanPending = false;\n"
             + "      var observer = new MutationObserver(function() {\n"
-            + "        scanSidebar();\n"
+            + "        if (rescanPending) return;\n"
+            + "        rescanPending = true;\n"
+            + "        window.setTimeout(function() {\n"
+            + "          rescanPending = false;\n"
+            + "          try { scanSidebar(); } catch (e) {}\n"
+            + "        }, 200);\n"
             + "      });\n"
             + "      observer.observe(document.documentElement || document.body, {\n"
             + "        childList: true,\n"
