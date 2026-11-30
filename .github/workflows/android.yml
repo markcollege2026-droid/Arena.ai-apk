@@ -302,7 +302,7 @@ jobs:
             set -x
             mkdir -p docs/evidence
             adb logcat -c || true
-            ( ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=app.arenawebview.locked.ScreenDiagnosisTest --stacktrace; echo $? > /tmp/gradle-exit ) 2>&1 | tee /tmp/gradle-instrumented.log
+            bash scripts/instrumented-run.sh 2>&1 | tee /tmp/gradle-instrumented.log
             test "$(cat /tmp/gradle-exit)" = 0 || echo "instrumented tests reported failures" > /tmp/instrumented-failed
             adb logcat -d -s ArenaWebViewLocked:V > docs/evidence/device-logcat.txt || true
             # Screenshot of the app as evidence of what it renders in this environment. The connected

@@ -8,7 +8,10 @@ three requests, zero policy refusals - the pinned challenge paths cover the widg
 guard's DOM observer now coalesces rescans to one per 200 ms instead of rescanning on every
 mutation. Dead code removed (unused imports, an unreferenced string resource) and MainActivity's
 two clipboard helpers unified. The Build APK job retries once on the demonstrated Maven-Central 429
-infrastructure flake. Full investigation, before/after test results and the deliberately-untouched
+infrastructure flake, and a suite that reports no test cases at all (the demonstrated emulator
+"0 test cases" flake) is retried once by scripts/instrumented-run.sh and the responsive probe
+before the run is allowed to fail - real test failures are never retried. Full investigation,
+before/after test results and the deliberately-untouched
 items: [docs/TURNSTILE_PERF_REPORT.md](TURNSTILE_PERF_REPORT.md).
 
 ---

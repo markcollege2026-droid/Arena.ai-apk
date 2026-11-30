@@ -64,7 +64,7 @@ commit `2c30f64`):**
 | --- | --- | --- | --- |
 | [46477919549](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46477919549) | Build APK job | **Maven Central answered HTTP 429** to the shared runner while resolving `jsr305-3.0.2.pom` - infrastructure flake, not a code failure (the new build-failure annotation captured the exact stack). Occurred twice on this workflow historically. | CI now retries the build once after 60 s, only when the log shows a 429/transport error from a dependency store; real failures still fail. |
 | [46479857844](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46479857844) | `TurnstileProbeTest` | Test bug (mine): `webView.getUrl()` called off the main thread. | Fixed; read through `runOnMainSync`. |
-| [46481276763](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46481276763) | Instrumented job, "0 test cases reported, 0 failed" | Emulator/instrumentation delivered no results at all - the same transient harness flake documented earlier in this repository. | Re-dispatched the *same commit* as run [46482116940](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46482116940): all green. No code change involved. |
+| [46481276763](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46481276763) | Instrumented job, "0 test cases reported, 0 failed" | Emulator/instrumentation delivered no results at all - the same transient harness flake documented earlier in this repository. | Re-dispatched the *same commit* as run [46482116940](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46482116940): all green. No code change involved. The harness now retries such a zero-result run once automatically (`scripts/instrumented-run.sh`; the responsive probe carries the same guard), and a second zero fails the step. |
 
 No unfixed failures remain. Flaky observations (emulator boot, Maven 429) are documented above with
 their evidence; neither is caused by the app's code.
@@ -201,6 +201,7 @@ in some flows. The app's pins cover both families, so it is not an app-side refu
 | `app/src/androidTest/java/app/arenawebview/locked/web/{LayoutGuardTest,ResponsiveScrollTest}.java` | Unused import | §1. |
 | `app/build.gradle` | 1.4.4 / versionCode 10 | Repository convention: version bump for any app change (the observer coalescing). |
 | `docs/TURNSTILE_PERF_REPORT.md` + README/TEST_REPORT/RELEASE_NOTES | This report; docs updated to 1.4.4 | The task requires the findings on record, and the repository documents every released version. |
+| `scripts/instrumented-run.sh`, `scripts/responsive-probe.sh`, `.github/workflows/android.yml` | A suite that reports **no test cases at all** is retried once on the same emulator; a second zero fails the step | The demonstrated flake (§2, run 46481276763) is a missing verdict, not a failure; the retry keys on "zero cases", which a real failure never produces, so it cannot mask one. This also closes the inverse hole: a gradle exit 0 with no results previously passed the step with only a non-failing annotation. |
 
 ## 7. Remaining risks, limitations, follow-ups
 
@@ -211,8 +212,10 @@ in some flows. The app's pins cover both families, so it is not an app-side refu
   end-to-end). They establish "fast and unobstructed" but are not a statistical baseline. Follow-up:
   collect the probe's timings across N runs or from real devices (the in-app page-diagnostics probe
   from 1.4.1 could carry the same measurements from a user's phone).
-- Emulator-boot flake ("0 test cases") and Maven 429s are mitigated (documented, one bounded retry)
-  but not eliminated; both are upstream of this repository.
+- Emulator-boot flake ("0 test cases") and Maven 429s are each mitigated with one bounded,
+  evidence-keyed retry (§6; the build job's 429 guard) but not eliminated; both are upstream of
+  this repository. A run is retried only when it produced no verdict at all - a real failure
+  reports its cases and is never retried.
 - If slow verification is still reported on real devices after 1.4.3/1.4.4, the next data point to
   collect is a page-diagnostics dump from the moment it feels slow - it will show whether a
   challenge iframe is present, how long the page has been waiting, and whether any element is
