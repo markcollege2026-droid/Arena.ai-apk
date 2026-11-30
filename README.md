@@ -7,15 +7,28 @@ UI, and it does not touch Arena.ai's authentication, CAPTCHA or access rules.
 **Installable APK:** [Releases page](https://github.com/markcollege2026-droid/Arena.ai-apk/releases) -
 or download the `arena-webview-apk` artifact from the [Actions runs](https://github.com/markcollege2026-droid/Arena.ai-apk/actions).
 
-**Package:** `app.arenawebview.locked` · **versionName:** 1.4.3 (`versionCode 9`) · **minSdk:** 24 (Android 7.0) ·
+**Package:** `app.arenawebview.locked` · **versionName:** 1.4.4 (`versionCode 10`) · **minSdk:** 24 (Android 7.0) ·
 **targetSdk:** 35 · **permissions:** `INTERNET`, `ACCESS_NETWORK_STATE` only.
 
 > Read [SECURITY.md](SECURITY.md) for the threat model and an honest list of what a WebView wrapper
 > *cannot* police. Read [TEST_REPORT.md](TEST_REPORT.md) for what has actually been executed and
 > measured, and [docs/EVIDENCE.md](docs/EVIDENCE.md) for the raw CI output.
 
-**What is new in 1.4.0-1.4.3 - connectors, measured responsive pages and reachable small-screen
-layouts:**
+**What is new in 1.4.0-1.4.4 - connectors, measured responsive pages, reachable small-screen
+layouts and a verified-fast Turnstile path:**
+
+* **Verification path measured and kept honest (`1.4.4`).** `TurnstileProbeTest` drives a real
+  Cloudflare Turnstile widget - configured with Cloudflare's official always-passes *testing*
+  sitekey, so no real challenge is triggered - through the app's full production stack: the loopback
+  egress proxy, the hardened WebView and the real policy clients. Measured on CI: the challenge
+  script crossed the proxy in 253 ms, the widget used three requests total, and the dummy token
+  arrived in 5.75 s end-to-end, with zero policy refusals - the pins
+  (`/turnstile/`, `/cdn-cgi/challenge-platform/`) cover the widget's real production URLs. The same
+  release coalesces the sidebar guard's DOM-observer work into one rescan per 200 ms (it previously
+  rescanned the whole sidebar on every mutation - exactly during streaming and challenge rendering)
+  and documents the full investigation in
+  [docs/TURNSTILE_PERF_REPORT.md](docs/TURNSTILE_PERF_REPORT.md), including what was deliberately
+  left untouched (site-side script scheduling, preconnect hints, Arena's server-side siteverify).
 
 * **Clipped content becomes reachable on small screens (`1.4.3`).** On short viewports (reported on a
   480x640 phone with a 369x465 CSS viewport) the site's agent page renders a fixed-height app shell

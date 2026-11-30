@@ -1,5 +1,25 @@
 # Test report
 
+## 1.4.4 - verification-path measurement, observer coalescing and cleanup
+
+**Authoritative run:** the final run of this series on `arena/c47799c2-arena-ai-apk` (see
+[docs/TURNSTILE_PERF_REPORT.md](docs/TURNSTILE_PERF_REPORT.md) §2 for the run id and the full
+before/after tables, including every intermediate failure and its cause).
+
+| Suite | Where | Result |
+| --- | --- | --- |
+| Security core, URL/egress fuzz, connector pins, layout-guard and sidebar-guard source pins, diagnostics decoding | JVM, JDK 17 (`unit-tests`) | **2813 test cases, 0 failed** (+3 `SidebarGuardScriptTest`) |
+| Guards on a real WebView, Turnstile probe | API 34 emulator (`instrumented-tests`) | **64 test cases, 0 failed** (+1 `TurnstileProbeTest`) |
+| Scrollability | three sizes (`responsive-tests`) | **3/3 passed** |
+| APK build and shipped-APK inspection | `build-apk` | `versionCode 10`, `versionName 1.4.4`, targetSdk 35, only `INTERNET` + `ACCESS_NETWORK_STATE`, not debuggable |
+
+The Turnstile probe's measured timings (253 ms script fetch through the egress proxy, 5.75 s
+end-to-end with the official testing sitekey, three widget requests, zero refusals) are printed as
+a check annotation and analysed in
+[docs/TURNSTILE_PERF_REPORT.md](docs/TURNSTILE_PERF_REPORT.md).
+
+---
+
 ## 1.4.3 - reachable layouts on small screens and in-app page diagnostics
 
 **Authoritative run:** [46402142866](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46402142866)
