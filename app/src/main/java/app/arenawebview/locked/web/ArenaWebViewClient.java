@@ -210,6 +210,105 @@ public class ArenaWebViewClient extends WebViewClient {
             + "  }\n"
             + "})()";
 
+    /**
+     * Injected into first-party Arena.ai pages to keep content reachable on short screens.
+     *
+     * <p>Reported failure this guards against (Qin F21 Pro, 480x640 physical, 369x465 CSS viewport):
+     * the site's app shell is a fixed-height container that <em>clips</em> instead of scrolling. The
+     * document reports {@code scrollHeight == clientHeight} (so the page cannot scroll at all), no
+     * inner container is scrollable, and roughly the last 130 CSS pixels of the composer - the chat
+     * input and the Agent/Model toolbar, the only way to use the product - hang below the fold,
+     * unreachable: not by scrolling (nothing scrolls), not by pinch-zoom (the layout viewport itself
+     * is only as tall as the screen). The visible symptom is the top edge of a "dialog" card at the
+     * very bottom of the screen that can never be brought into view.</p>
+     *
+     * <p>The guard detects exactly that situation - visible in-flow content below the reachable
+     * document extent on a page whose document cannot scroll - and then, only along the ancestor
+     * chain of that clipped content, turns every container that clips vertically
+     * ({@code overflow-y: hidden/clip}) while actually holding clipped content into a scrollable
+     * container ({@code overflow-y: auto !important}). Nothing else is touched: pages whose document
+     * scrolls are left alone, and so are pages whose content is reachable through an inner
+     * scrollable. While a modal dialog is open the guard does nothing, so the site's own scroll-lock
+     * is never fought. The outcome is recorded on {@code document.documentElement} as
+     * {@code data-arena-layout-guard} (surfaced by the in-app page diagnostics) and logged to the
+     * console.</p>
+     */
+    static final String LAYOUT_GUARD_SCRIPT =
+            "(function() {\n"
+            + "  try {\n"
+            + "    var ATTR = 'data-arena-layout-guard';\n"
+            + "    var UNLOCKED_ATTR = 'data-arena-layout-unlocked';\n"
+            + "    function report(result) {\n"
+            + "      try { document.documentElement.setAttribute(ATTR, String(result).slice(0, 240)); } catch (e) {}\n"
+            + "      try { console.log('[arena] layout guard: ' + result); } catch (e) {}\n"
+            + "      return result;\n"
+            + "    }\n"
+            + "    function dialogOpen() {\n"
+            + "      return !!document.querySelector('[role=\"dialog\"][data-state=\"open\"], [aria-modal=\"true\"][data-state=\"open\"], dialog[open]');\n"
+            + "    }\n"
+            + "    function scan() {\n"
+            + "      if (dialogOpen()) return 'deferred:dialog-open';\n"
+            + "      var doc = document.documentElement;\n"
+            + "      var body = document.body;\n"
+            + "      var vh = window.innerHeight;\n"
+            + "      if (!body) return 'deferred:no-body';\n"
+            + "      var reachable = Math.max(doc.scrollHeight, body.scrollHeight);\n"
+            + "      if (reachable > vh + 2) return 'ok:document-scrolls';\n"
+            + "      var all = body.querySelectorAll('*');\n"
+            + "      var victim = null, deepestBottom = 0;\n"
+            + "      for (var i = 0; i < all.length; i++) {\n"
+            + "        var el = all[i];\n"
+            + "        var st;\n"
+            + "        try { st = getComputedStyle(el); } catch (e) { continue; }\n"
+            + "        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) continue;\n"
+            + "        if (st.position === 'fixed' || st.position === 'absolute') continue;\n"
+            + "        var r = el.getBoundingClientRect();\n"
+            + "        if (r.height < 20 || r.width < 30) continue;\n"
+            + "        if (r.bottom > reachable + 4 && r.bottom > deepestBottom) {\n"
+            + "          victim = el;\n"
+            + "          deepestBottom = r.bottom;\n"
+            + "        }\n"
+            + "      }\n"
+            + "      if (!victim) return 'ok:nothing-clipped';\n"
+            + "      var unlocked = [];\n"
+            + "      var sawUnlocked = false;\n"
+            + "      var node = victim;\n"
+            + "      while (node && node !== body && node !== doc) {\n"
+            + "        var st2;\n"
+            + "        try { st2 = getComputedStyle(node); } catch (e) { break; }\n"
+            + "        if (node.getAttribute(UNLOCKED_ATTR) === '1') sawUnlocked = true;\n"
+            + "        var clipsY = st2.overflowY === 'hidden' || st2.overflowY === 'clip';\n"
+            + "        if (clipsY && node.scrollHeight > node.clientHeight + 2) {\n"
+            + "          node.style.setProperty('overflow-y', 'auto', 'important');\n"
+            + "          node.style.setProperty('-webkit-overflow-scrolling', 'touch', 'important');\n"
+            + "          node.setAttribute(UNLOCKED_ATTR, '1');\n"
+            + "          sawUnlocked = true;\n"
+            + "          unlocked.push(node.tagName.toLowerCase()\n"
+            + "            + (node.id ? '#' + node.id : '')\n"
+            + "            + '[' + node.clientHeight + '/' + node.scrollHeight + ']');\n"
+            + "        }\n"
+            + "        node = node.parentElement;\n"
+            + "      }\n"
+            + "      if (unlocked.length > 0) {\n"
+            + "        return 'unlocked:' + unlocked.join(',')\n"
+            + "          + ' bottom=' + Math.round(deepestBottom) + '/' + Math.round(reachable);\n"
+            + "      }\n"
+            + "      if (sawUnlocked) return 'already-unlocked';\n"
+            + "      return 'clipped:' + Math.round(deepestBottom) + '/' + Math.round(reachable) + ':no-clipper-found';\n"
+            + "    }\n"
+            + "    var result = scan();\n"
+            + "    report(result);\n"
+            + "    if (!window.__arenaLayoutGuardScheduled) {\n"
+            + "      window.__arenaLayoutGuardScheduled = true;\n"
+            + "      window.setTimeout(function() { report(scan()); }, 2500);\n"
+            + "      window.setTimeout(function() { report(scan()); }, 9000);\n"
+            + "    }\n"
+            + "    return result;\n"
+            + "  } catch (e) {\n"
+            + "    return 'error:' + (e && e.message ? e.message : e);\n"
+            + "  }\n"
+            + "})()";
+
     private final Set<String> loggedRefusals =
             Collections.synchronizedSet(new LinkedHashSet<String>());
 
@@ -387,6 +486,7 @@ public class ArenaWebViewClient extends WebViewClient {
         if (host.isPrimaryWebView(view)) {
             if (host.policy().isProductNavigation(url)) {
                 injectSidebarGuard(view);
+                injectLayoutGuard(view);
             }
             host.onPageFinished(url);
         }
@@ -411,6 +511,7 @@ public class ArenaWebViewClient extends WebViewClient {
         }
         if (host.policy().isProductNavigation(url)) {
             injectSidebarGuard(view);
+            injectLayoutGuard(view);
         }
     }
 
@@ -420,6 +521,21 @@ public class ArenaWebViewClient extends WebViewClient {
         }
         try {
             view.evaluateJavascript(SIDEBAR_GUARD_SCRIPT, null);
+        } catch (Throwable ignored) {
+            // Detached or uninitialised WebView in unit/synthetic tests.
+        }
+    }
+
+    /**
+     * Runs {@link #LAYOUT_GUARD_SCRIPT} in the page. Same trust boundary as the sidebar guard:
+     * first-party product pages of the primary WebView only, never a connector or sign-in page.
+     */
+    void injectLayoutGuard(WebView view) {
+        if (view == null) {
+            return;
+        }
+        try {
+            view.evaluateJavascript(LAYOUT_GUARD_SCRIPT, null);
         } catch (Throwable ignored) {
             // Detached or uninitialised WebView in unit/synthetic tests.
         }

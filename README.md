@@ -55,6 +55,24 @@ CI proves routing/policy and page rendering; it does **not** prove a human's cre
 provider's live consent screen. See [SECURITY.md](SECURITY.md), [TEST_REPORT.md](TEST_REPORT.md) and
 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for the threat model, exact results and limitations.
 
+**1.4.1 – 1.4.3 additions:**
+* **In-app page diagnostics (`1.4.1`/`1.4.2`):** A read-only geometry probe for layout reports that
+  CI cannot reproduce. Rest three fingers on the screen for half a second (or press volume-up three
+  times on devices that have a rocker) and the report - app/device/WebView facts plus the live page's
+  own viewport, document, below-fold, positioned, dialog and scroll-container measurements - is copied
+  to the clipboard. See "Reporting a layout problem" above.
+* **Small-screen layout guard (`1.4.3`):** On short viewports the site's agent page renders a
+  fixed-height app shell that *clips* its composer instead of scrolling: the document cannot scroll,
+  no container is scrollable, and the chat input hangs below the fold, unreachable (reported on a
+  480x640 phone with a 369x465 CSS viewport - the "top of a dialog box stuck at the bottom of the
+  screen"). `ArenaWebViewClient.LAYOUT_GUARD_SCRIPT` detects exactly that situation - visible
+  in-flow content below the reachable document extent while the document cannot scroll - and turns
+  the clipping containers along that content's own ancestor chain into scrollable ones
+  (`overflow-y: auto`). Pages whose document scrolls, pages whose content is reachable through an
+  inner scroller, and any page while a modal dialog is open are left untouched, and the guard has no
+  powers beyond adjusting that overflow. Verified on an emulator by `LayoutGuardTest`, which
+  reproduces the clipping shell and asserts the composer becomes reachable.
+
 **1.3.1 / 1.3.0 background:**
 * **Left-sidebar promo removal & small-screen scrollability (`1.3.1`):** Automatically dismisses and
   hides left-sidebar promotional/callout cards (such as `"Try Agent Mode"` banners and YouTube video

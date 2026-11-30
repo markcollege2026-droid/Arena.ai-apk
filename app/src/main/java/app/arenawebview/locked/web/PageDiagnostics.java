@@ -84,6 +84,7 @@ public final class PageDiagnostics {
                           + ' offY=' + Math.round(window.visualViewport.offsetTop)
                         : 'none'));
                     var he = getComputedStyle(document.documentElement), be = getComputedStyle(document.body);
+                    L.push('layoutGuard ' + (document.documentElement.getAttribute('data-arena-layout-guard') || 'none'));
                     L.push('overflow html=' + he.overflow + '/' + he.overflowY
                       + ' body=' + be.overflow + '/' + be.overflowY
                       + ' bodyPos=' + be.position + ' bodyTransform=' + be.transform.slice(0, 60));

@@ -42,6 +42,9 @@ public class PageDiagnosticsTest {
         assertTrue(js.contains("DIALOG-CANDIDATES"));
         assertTrue(js.contains("SCROLLABLES"));
 
+        // The report must say whether the layout guard already ran on this page.
+        assertTrue(js.contains("layoutGuard"));
+
         // Dialog detection must include the Radix-style markers the live site uses.
         assertTrue(js.contains("[role=dialog]"));
         assertTrue(js.contains("[data-state]"));

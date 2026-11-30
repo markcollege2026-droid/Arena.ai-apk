@@ -1,3 +1,40 @@
+# Release notes - Arena WebView (Locked) 1.4.3
+
+Ninth build (`versionCode 9`, `versionName 1.4.3`), together with 1.4.1/1.4.2 (`versionCode` 7/8).
+These builds address a reported layout failure on a small phone: on a 480x640 screen (369x465 CSS
+viewport) the bottom of the agent page showed only the top edge of a card, and nothing could bring
+the rest into view. The page's own diagnostics (captured with the new in-app probe) showed why: the
+site's app shell is a fixed-height container that *clips* instead of scrolling. The document reports
+`scrollHeight == clientHeight`, nothing in the page is scrollable, and the composer - the chat input
+and the Agent/Model toolbar, the only way to use the product - hangs below the fold, unreachable
+even by pinch-zoom, because the layout viewport itself is only as tall as the screen.
+
+## What is new in 1.4.1 - 1.4.3
+
+* **In-app page diagnostics (`1.4.1`, `1.4.2`).** A read-only probe that runs in whatever page is on
+  screen and reports the geometry the page itself sees: viewport, document, everything below the
+  fold, every positioned/dialog-like element, every scroll container, and what sits under the screen
+  positions being pointed at. Trigger: rest three fingers on the screen for half a second (a haptic
+  tick confirms it), or press volume-up three times quickly on devices that have a volume rocker -
+  the Qin F21 Pro this was reported on has none, hence the gesture. The report is copied to the
+  clipboard. The probe changes nothing, sends nothing; the gesture is observed, never consumed.
+* **Small-screen layout guard (`1.4.3`).** `ArenaWebViewClient.LAYOUT_GUARD_SCRIPT`, injected on
+  first-party product pages alongside the existing sidebar guard, detects the exact failure above -
+  visible in-flow content below the reachable document extent on a page whose document cannot
+  scroll - and turns the clipping containers along that content's own ancestor chain into
+  scrollable ones (`overflow-y: auto !important`, marked for idempotency). Pages whose document
+  scrolls are untouched; so are pages whose content is reachable through an inner scroller; and so
+  is any page while a modal dialog is open, so the site's own scroll-lock is never fought. The guard
+  has no network, storage or DOM-rewriting powers, records its outcome in
+  `data-arena-layout-guard` (surfaced by the diagnostics probe) and re-checks after hydration.
+* **Validation.** `LayoutGuardTest` reproduces the clipping shell on an emulator and asserts the
+  composer becomes reachable after the guard; `LayoutGuardScriptTest` pins the guard's source
+  invariants; `PageDiagnosticsTest` pins the probe. Run
+  [46287231263](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46287231263)
+  (1.4.2): 2804 JVM tests, instrumented and all three responsive jobs green.
+
+---
+
 # Release notes - Arena WebView (Locked) 1.4.0
 
 Sixth build (`versionCode 6`, `versionName 1.4.0`). This release is based on a fresh, Actions-only
