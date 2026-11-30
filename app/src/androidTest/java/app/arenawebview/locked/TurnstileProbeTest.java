@@ -117,13 +117,16 @@ public class TurnstileProbeTest {
                 }
             }
 
+            // WebView methods must run on the main thread; read the URL through onActivity.
+            final AtomicReference<String> pageUrl = new AtomicReference<>("?");
+            scenario.onActivity(activity -> pageUrl.set(webView.getUrl()));
             Log.i(TAG, "turnstile probe: scriptLoaded=" + scriptLoaded
                     + " scriptDurationMs=" + scriptDurationMs
                     + " widgetRendered=" + widgetRendered
                     + " token=" + (token == null ? "none" : "received")
                     + " tokenAtMs=" + tokenAtMs
                     + " error=" + (error == null ? "none" : error)
-                    + " pageUrl=" + webView.getUrl()
+                    + " pageUrl=" + pageUrl.get()
                     + " pageState=" + lastPageState
                     + " resources=" + lastResourceCount
                     + " challengeResources=" + lastChallengeResources);
