@@ -46,12 +46,15 @@ documented convention.
 | Build APK | green; badging clean |
 | Publish release | skipped (no tag) |
 
-**After (1.4.4, final run - see §6 for the run id):**
+**After (1.4.4, final run
+[46488251727](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46488251727),
+commit `2c30f64`):**
 
 | Suite | Result |
 | --- | --- |
 | Unit tests (JVM) | 2813 test cases, 0 failed (+3: `SidebarGuardScriptTest`) |
 | Instrumented (emulator) | 64 test cases, 0 failed (+1: `TurnstileProbeTest`) |
+| Live Turnstile probe | 216 ms script fetch, token in 5.22 s, 3 requests, 0 refusals (§3) |
 | Responsive (three sizes) | 3/3 passed |
 | Build APK | green; badging clean (`versionCode 10`, `versionName 1.4.4`) |
 
@@ -88,24 +91,36 @@ Two implementation facts discovered on the way, recorded because they are easy t
    only its own scaffolding document; every request the **widget** makes is evaluated by the
    unmodified production policy.
 
-**Measured (run 46485500142, annotation "Live probes on the device"):**
+**Measured (final run
+[46488251727](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46488251727),
+annotation "Live probes on the device"):**
 
 ```text
-turnstile probe: scriptLoaded=true scriptDurationMs=253 widgetRendered=... token=received
-tokenAtMs=5753 error=none pageUrl=https://arena.ai/turnstile-probe resources=3
+turnstile probe: scriptLoaded=true scriptDurationMs=216 widgetRendered=false token=received
+tokenAtMs=5218 error=none pageUrl=https://arena.ai/turnstile-probe pageState=probe=1
+readyState=complete resources=3
 challengeResources=https://challenges.cloudflare.com/turnstile/v0/api.js,
 https://challenges.cloudflare.com/turnstile/v0/api.js?onload=...,
 https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/...
 ```
 
-- Turnstile script fetch through the loopback egress proxy: **253 ms**.
+- Turnstile script fetch through the loopback egress proxy: **216 ms**.
 - End-to-end (page load to dummy token, includes widget boot and the test-key verification round
-  trip): **5.75 s**.
+  trip): **5.22 s**.
 - **3** challenge-related requests in total - no duplicate script loads, no request storm.
 - **Zero** policy refusals of widget traffic; the real production challenge-platform URL
   (`/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/…`) sits inside the pinned
   `/cdn-cgi/challenge-platform/` prefix.
 - The page stayed on its first-party URL throughout.
+- `widgetRendered=false` is expected, not a failure: the top document's resource log contains no
+  frame navigation at all (only the script and the `rch` call), i.e. with the official
+  always-passes *testing* sitekey Cloudflare's script completes the challenge **without ever
+  inserting its cross-origin iframe**. The rendered interactive-widget path is deliberately not
+  exercised - that would mean triggering real challenges, which this test must never do. The
+  transport, policy and timing signals above are exactly the parts the wrapper controls.
+
+An earlier run of the same probe (46485500142, prior probe revision) independently measured
+**253 ms** script fetch and **5.75 s** to the token - two runs, same conclusion.
 
 ## 4. Findings, root-cause analysis, and what was changed
 
@@ -185,13 +200,14 @@ in some flows. The app's pins cover both families, so it is not an app-side refu
 | `app/src/main/res/values/strings.xml` | Dead `start_url` | §1. |
 | `app/src/androidTest/java/app/arenawebview/locked/web/{LayoutGuardTest,ResponsiveScrollTest}.java` | Unused import | §1. |
 | `app/build.gradle` | 1.4.4 / versionCode 10 | Repository convention: version bump for any app change (the observer coalescing). |
+| `docs/TURNSTILE_PERF_REPORT.md` + README/TEST_REPORT/RELEASE_NOTES | This report; docs updated to 1.4.4 | The task requires the findings on record, and the repository documents every released version. |
 
 ## 7. Remaining risks, limitations, follow-ups
 
 - The probe validates the **app's** transport and policy path with a test key. It cannot say
   anything about Cloudflare's real risk decisions for a given user/IP (a real user may still be
   issued interactive challenges - server-side), nor about Arena's backend latency.
-- Timings are single-run, single-runner measurements (one 253 ms script fetch; one 5.75 s
+- Timings are two-run, single-runner measurements (216/253 ms script fetch; 5.22/5.75 s
   end-to-end). They establish "fast and unobstructed" but are not a statistical baseline. Follow-up:
   collect the probe's timings across N runs or from real devices (the in-app page-diagnostics probe
   from 1.4.1 could carry the same measurements from a user's phone).

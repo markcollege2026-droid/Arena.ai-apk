@@ -2,9 +2,9 @@
 
 Tenth build (`versionCode 10`, `versionName 1.4.4`). Verification-path measurement and cleanup:
 `TurnstileProbeTest` runs a real Cloudflare Turnstile widget with Cloudflare's documented
-always-passes testing sitekey through the app's full production stack and measures it (253 ms
-script fetch through the loopback egress proxy, 5.75 s to the dummy token, three requests, zero
-policy refusals - the pinned challenge paths cover the widget's real production URLs). The sidebar
+always-passes testing sitekey through the app's full production stack and measures it (216-253 ms
+script fetch through the loopback egress proxy across two runs, 5.2-5.75 s to the dummy token,
+three requests, zero policy refusals - the pinned challenge paths cover the widget's real production URLs). The sidebar
 guard's DOM observer now coalesces rescans to one per 200 ms instead of rescanning on every
 mutation. Dead code removed (unused imports, an unreferenced string resource) and MainActivity's
 two clipboard helpers unified. The Build APK job retries once on the demonstrated Maven-Central 429

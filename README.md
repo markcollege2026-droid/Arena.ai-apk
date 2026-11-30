@@ -20,9 +20,9 @@ layouts and a verified-fast Turnstile path:**
 * **Verification path measured and kept honest (`1.4.4`).** `TurnstileProbeTest` drives a real
   Cloudflare Turnstile widget - configured with Cloudflare's official always-passes *testing*
   sitekey, so no real challenge is triggered - through the app's full production stack: the loopback
-  egress proxy, the hardened WebView and the real policy clients. Measured on CI: the challenge
-  script crossed the proxy in 253 ms, the widget used three requests total, and the dummy token
-  arrived in 5.75 s end-to-end, with zero policy refusals - the pins
+  egress proxy, the hardened WebView and the real policy clients. Measured on CI (two runs): the challenge
+  script crossed the proxy in 216-253 ms, the widget used three requests total, and the dummy token
+  arrived in 5.2-5.75 s end-to-end, with zero policy refusals - the pins
   (`/turnstile/`, `/cdn-cgi/challenge-platform/`) cover the widget's real production URLs. The same
   release coalesces the sidebar guard's DOM-observer work into one rescan per 200 ms (it previously
   rescanned the whole sidebar on every mutation - exactly during streaming and challenge rendering)

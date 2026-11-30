@@ -2,9 +2,10 @@
 
 ## 1.4.4 - verification-path measurement, observer coalescing and cleanup
 
-**Authoritative run:** the final run of this series on `arena/c47799c2-arena-ai-apk` (see
-[docs/TURNSTILE_PERF_REPORT.md](docs/TURNSTILE_PERF_REPORT.md) §2 for the run id and the full
-before/after tables, including every intermediate failure and its cause).
+**Authoritative run:**
+[46488251727](https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/46488251727)
+(commit `2c30f64`; see [docs/TURNSTILE_PERF_REPORT.md](docs/TURNSTILE_PERF_REPORT.md) §2 for the
+full before/after tables, including every intermediate failure and its cause).
 
 | Suite | Where | Result |
 | --- | --- | --- |
@@ -13,9 +14,9 @@ before/after tables, including every intermediate failure and its cause).
 | Scrollability | three sizes (`responsive-tests`) | **3/3 passed** |
 | APK build and shipped-APK inspection | `build-apk` | `versionCode 10`, `versionName 1.4.4`, targetSdk 35, only `INTERNET` + `ACCESS_NETWORK_STATE`, not debuggable |
 
-The Turnstile probe's measured timings (253 ms script fetch through the egress proxy, 5.75 s
-end-to-end with the official testing sitekey, three widget requests, zero refusals) are printed as
-a check annotation and analysed in
+The Turnstile probe's measured timings (216-253 ms script fetch through the egress proxy across
+two runs, 5.2-5.75 s end-to-end with the official testing sitekey, three widget requests, zero
+refusals) are printed as check annotations and analysed in
 [docs/TURNSTILE_PERF_REPORT.md](docs/TURNSTILE_PERF_REPORT.md).
 
 ---
