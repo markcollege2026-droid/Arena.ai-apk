@@ -4,6 +4,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.util.Log;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 
@@ -85,7 +87,23 @@ public class TurnstileProbeTest {
                 WebView view = new WebView(activity);
                 WebViewHardening.applyHardenedSettings(view.getSettings());
                 WebViewHardening.applyCookiePolicy(activity, view);
-                view.setWebViewClient(new ArenaWebViewClient(host));
+                // The real client, with one carve-out: the probe document's own main-frame
+                // data: load. ArenaWebViewClient refuses data: main-frame loads by design
+                // (fail-closed: the app never data-loads), so without this the scaffolding
+                // page itself would render as a blank refused page. Everything the *widget*
+                // requests - its iframe as a sub-document, its script and XHRs as
+                // sub-resources, its tunnels - still crosses the unmodified production policy.
+                view.setWebViewClient(new ArenaWebViewClient(host) {
+                    @Override
+                    public WebResourceResponse shouldInterceptRequest(
+                            WebView view, WebResourceRequest request) {
+                        if (request != null && request.isForMainFrame() && request.getUrl() != null
+                                && "data".equals(request.getUrl().getScheme())) {
+                            return null;
+                        }
+                        return super.shouldInterceptRequest(view, request);
+                    }
+                });
                 FrameLayout container = new FrameLayout(activity);
                 android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
                 int width = Math.min(dm.widthPixels, 480);
