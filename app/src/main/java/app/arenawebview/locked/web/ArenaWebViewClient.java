@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import app.arenawebview.locked.BuildConfig;
 import app.arenawebview.locked.policy.BlockReason;
 import app.arenawebview.locked.policy.PolicyMetrics;
 import app.arenawebview.locked.policy.PolicyResult;
@@ -339,12 +340,14 @@ public class ArenaWebViewClient extends WebViewClient {
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         if (request == null || request.getUrl() == null) {
             host.metrics().increment(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS);
-            host.metrics().recordBlock(BlockReason.NULL_URL, "", null);
+            host.metrics().recordBlock(BlockReason.NULL_URL, "", null,
+                    PolicyMetrics.BlockContext.MAIN_FRAME_NAVIGATION);
             host.onNavigationBlocked("", null);
             return true;
         }
         String url = request.getUrl().toString();
         boolean mainFrame = request.isForMainFrame();
+        boolean redirect = isRedirect(request);
 
         // An iframe is judged as an embedded document, not as the app's page: a widget frame from an
         // asset host is allowed to render, while the main frame may only ever be an Arena.ai or sign-in
@@ -364,7 +367,12 @@ public class ArenaWebViewClient extends WebViewClient {
             return false;
         }
 
-        recordBlock(result, url, mainFrame, isRedirect(request));
+        PolicyMetrics.BlockContext context = mainFrame
+                ? (redirect ? PolicyMetrics.BlockContext.MAIN_FRAME_REDIRECT
+                        : PolicyMetrics.BlockContext.MAIN_FRAME_NAVIGATION)
+                : (redirect ? PolicyMetrics.BlockContext.SUBFRAME_REDIRECT
+                        : PolicyMetrics.BlockContext.SUBFRAME_NAVIGATION);
+        recordBlock(result, url, mainFrame, redirect, context);
         if (mainFrame) {
             host.onNavigationBlocked(url, result);
         }
@@ -382,7 +390,7 @@ public class ArenaWebViewClient extends WebViewClient {
         if (result.isAllowed()) {
             return false;
         }
-        recordBlock(result, url, true, false);
+        recordBlock(result, url, true, false, PolicyMetrics.BlockContext.MAIN_FRAME_NAVIGATION);
         host.onNavigationBlocked(url, result);
         return true;
     }
@@ -395,19 +403,23 @@ public class ArenaWebViewClient extends WebViewClient {
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         if (request == null || request.getUrl() == null) {
             host.metrics().increment(PolicyMetrics.Counter.BLOCKED_REQUESTS);
-            host.metrics().recordBlock(BlockReason.NULL_URL, "", null);
+            host.metrics().recordBlock(BlockReason.NULL_URL, "", null,
+                    PolicyMetrics.BlockContext.SUBRESOURCE_REQUEST);
             return BlockedResponses.create(null);
         }
         Uri uri = request.getUrl();
         String url = uri.toString();
+        boolean mainFrame = request.isForMainFrame();
+        boolean subdocument = !mainFrame && isSubdocumentRequest(request);
+        boolean redirect = isRedirect(request);
         // The network layer sees every hop of every load, so it must ask the right question for each: a
         // main-frame request *is* the page (an asset host, a blob or a data URL must be refused here even
         // if an earlier hook were ever skipped); an embedded frame (Sec-Fetch-Dest: iframe/frame/embed)
         // must pass the embedded-document rules; sub-resources inside an approved page use evaluateRequest.
         PolicyResult result;
-        if (request.isForMainFrame()) {
+        if (mainFrame) {
             result = host.policy().evaluatePrimaryDocument(url);
-        } else if (isSubdocumentRequest(request)) {
+        } else if (subdocument) {
             result = host.policy().evaluateSubdocument(url);
         } else {
             result = host.policy().evaluateRequest(url);
@@ -417,12 +429,18 @@ public class ArenaWebViewClient extends WebViewClient {
             // and WebView's own cache working: nothing is proxied, rewritten or buffered.
             return null;
         }
-        final boolean mainFrame = request.isForMainFrame();
-        final boolean redirect = isRedirect(request);
         final String blockedUrl = url;
         final PolicyResult blockedResult = result;
-        recordBlock(result, url, mainFrame, redirect);
-        logRefusal(result, url, mainFrame);
+        PolicyMetrics.BlockContext context = mainFrame
+                ? (redirect ? PolicyMetrics.BlockContext.MAIN_FRAME_REQUEST_REDIRECT
+                        : PolicyMetrics.BlockContext.MAIN_FRAME_REQUEST)
+                : (subdocument
+                        ? (redirect ? PolicyMetrics.BlockContext.SUBDOCUMENT_REQUEST_REDIRECT
+                                : PolicyMetrics.BlockContext.SUBDOCUMENT_REQUEST)
+                        : (redirect ? PolicyMetrics.BlockContext.SUBRESOURCE_REQUEST_REDIRECT
+                                : PolicyMetrics.BlockContext.SUBRESOURCE_REQUEST));
+        recordBlock(result, url, mainFrame, redirect, context);
+        logRefusal(result, url, context);
         if (mainFrame) {
             // shouldInterceptRequest runs on a background thread; hop to the UI thread before the host
             // touches any view.
@@ -437,22 +455,24 @@ public class ArenaWebViewClient extends WebViewClient {
     }
 
     /**
-     * Writes one line per distinct refused destination to logcat.
-     *
-     * <p>Without this, a page whose script was refused simply behaves strangely - which is exactly how a
-     * sign-in form can end up dead with nothing to see. The line names the reason, the host and the path
-     * (never the query string), so a user report can be matched against the allow-list.</p>
+     * Writes one line per distinct refused destination to logcat in debug builds only. The same
+     * query-free details are available in the existing copy-diagnostics report.
      */
-    private void logRefusal(PolicyResult result, String url, boolean mainFrame) {
+    private void logRefusal(PolicyResult result, String url, PolicyMetrics.BlockContext context) {
+        if (!BuildConfig.DEBUG) {
+            return;
+        }
         String reason = result == null || result.reason() == null ? "?" : result.reason().name();
         String host = result == null ? "" : result.canonicalHost();
         String path = pathOnly(url);
+        String contextLabel = context == null ? PolicyMetrics.BlockContext.UNSPECIFIED.label() : context.label();
         synchronized (loggedRefusals) {
-            if (loggedRefusals.size() >= MAX_LOGGED_REFUSALS || !loggedRefusals.add(reason + "|" + host + path)) {
+            String key = contextLabel + "|" + reason + "|" + host + path;
+            if (loggedRefusals.size() >= MAX_LOGGED_REFUSALS || !loggedRefusals.add(key)) {
                 return;
             }
         }
-        Log.i(TAG, "refused " + (mainFrame ? "document" : "sub-resource") + ": " + reason
+        Log.i(TAG, "refused context=" + contextLabel + " reason=" + reason
                 + " host=" + host + " path=" + path);
     }
 
@@ -477,6 +497,19 @@ public class ArenaWebViewClient extends WebViewClient {
             end = fragment;
         }
         return url.substring(slash, end);
+    }
+
+    /** Host for diagnostics only; the policy itself remains responsible for every security decision. */
+    private static String hostFromUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            return "";
+        }
+        try {
+            String host = Uri.parse(url).getHost();
+            return host == null ? "" : host.toLowerCase(java.util.Locale.ROOT);
+        } catch (Throwable ignored) {
+            return "";
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -512,7 +545,8 @@ public class ArenaWebViewClient extends WebViewClient {
         PolicyResult result = host.policy().evaluatePrimaryDocument(url);
         if (!result.isAllowed()) {
             host.metrics().increment(PolicyMetrics.Counter.RECOVERY_RELOADS);
-            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url);
+            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url,
+                    PolicyMetrics.BlockContext.HISTORY_VERIFICATION);
             // Do not let a refused URL stay in the history stack either: back navigation must only ever
             // be able to reach verified pages.
             view.clearHistory();
@@ -561,7 +595,8 @@ public class ArenaWebViewClient extends WebViewClient {
         PolicyResult result = host.policy().evaluatePrimaryDocument(url);
         if (!result.isAllowed()) {
             host.metrics().increment(PolicyMetrics.Counter.RECOVERY_RELOADS);
-            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url);
+            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url,
+                    PolicyMetrics.BlockContext.FINAL_URL_VERIFICATION);
             host.onRecoveryRequired(where + ":" + (result.reason() == null ? "?" : result.reason().name()), url);
         }
     }
@@ -587,10 +622,11 @@ public class ArenaWebViewClient extends WebViewClient {
     @Override
     public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
         host.metrics().increment(PolicyMetrics.Counter.BLOCKED_SSL_ERRORS);
-        host.metrics().recordBlock(BlockReason.CAPABILITY_DISABLED,
-                error == null ? "" : String.valueOf(error.getUrl()), null);
+        String url = error == null || error.getUrl() == null ? "" : error.getUrl();
+        host.metrics().recordBlock(BlockReason.CAPABILITY_DISABLED, hostFromUrl(url), url,
+                PolicyMetrics.BlockContext.TLS_ERROR);
         handler.cancel();
-        host.onSslErrorBlocked(error == null ? "" : String.valueOf(error.getUrl()));
+        host.onSslErrorBlocked(url);
     }
 
     @Override
@@ -617,7 +653,13 @@ public class ArenaWebViewClient extends WebViewClient {
                                   SafeBrowsingResponse callback) {
         host.metrics().increment(PolicyMetrics.Counter.BLOCKED_SAFE_BROWSING);
         String url = request == null || request.getUrl() == null ? "" : request.getUrl().toString();
-        host.metrics().recordBlock(BlockReason.CAPABILITY_DISABLED, "", url);
+        String blockedHost = request == null || request.getUrl() == null
+                ? ""
+                : hostFromUrl(url);
+        PolicyMetrics.BlockContext context = request != null && request.isForMainFrame()
+                ? PolicyMetrics.BlockContext.SAFE_BROWSING_MAIN_FRAME
+                : PolicyMetrics.BlockContext.SAFE_BROWSING_SUBRESOURCE;
+        host.metrics().recordBlock(BlockReason.CAPABILITY_DISABLED, blockedHost, url, context);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             // Go back to the last safe page instead of showing the unsafe one.
             callback.backToSafety(true);
@@ -649,7 +691,8 @@ public class ArenaWebViewClient extends WebViewClient {
         return host;
     }
 
-    protected void recordBlock(PolicyResult result, String url, boolean mainFrame, boolean redirect) {
+    protected void recordBlock(PolicyResult result, String url, boolean mainFrame, boolean redirect,
+                               PolicyMetrics.BlockContext context) {
         PolicyMetrics metrics = host.metrics();
         metrics.increment(mainFrame
                 ? PolicyMetrics.Counter.BLOCKED_NAVIGATIONS
@@ -658,7 +701,7 @@ public class ArenaWebViewClient extends WebViewClient {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_REDIRECTS);
         }
         metrics.recordBlock(result == null ? BlockReason.NULL_URL : result.reason(),
-                result == null ? "" : result.canonicalHost(), url);
+                result == null ? "" : result.canonicalHost(), url, context);
     }
 
     private static boolean isRedirect(WebResourceRequest request) {

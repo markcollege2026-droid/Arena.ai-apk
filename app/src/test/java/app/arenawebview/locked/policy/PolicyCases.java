@@ -61,7 +61,8 @@ public final class PolicyCases {
         both(cases, "explicit default HTTPS port", "https://arena.ai:443/chat", true, null);
         both(cases, "upper case scheme and host", "HTTPS://ARENA.AI/Chat", true, null);
         both(cases, "www host", "https://www.arena.ai/leaderboard", true, null);
-        sub(cases, "auth service endpoint (not a page)", "https://auth.arena.ai/v1/client?_clerk_js_version=5", true, null);
+        sub(cases, "auth API endpoint remains reachable as a subresource",
+                "https://auth.arena.ai/v1/client?_clerk_js_version=5", true, null);
         sub(cases, "cdn endpoint (not a page)", "https://cdn.arena.ai/_next/static/chunks/main.js", true, null);
         both(cases, "agent host", "https://agent.arena.ai/session/1", true, null);
         both(cases, "code host", "https://code.arena.ai/artifact/1", true, null);
@@ -436,11 +437,21 @@ public final class PolicyCases {
         doc(cases, "http to a connector provider stays refused",
                 "http://github.com/login/oauth/authorize", false, BlockReason.SCHEME_NOT_HTTPS);
 
-        // --- first-party endpoints demoted by the live audit ---------------------------------------
-        doc(cases, "auth.arena.ai serves no page", "https://auth.arena.ai/",
-                false, BlockReason.DOCUMENT_NOT_ALLOWED);
-        sub(cases, "auth.arena.ai remains a first-party endpoint",
+        // --- first-party endpoints and the restored auth-page exception -----------------------------
+        doc(cases, "auth.arena.ai is page-capable for first-party authentication flows",
+                "https://auth.arena.ai/", true, null);
+        doc(cases, "auth.arena.ai authentication route is page-capable",
+                "https://auth.arena.ai/sign-in", true, null);
+        sub(cases, "auth.arena.ai remains available for API requests",
                 "https://auth.arena.ai/v1/session", true, null);
+        doc(cases, "auth page over cleartext HTTP stays refused",
+                "http://auth.arena.ai/sign-in", false, BlockReason.SCHEME_NOT_HTTPS);
+        doc(cases, "auth page on a non-443 port stays refused",
+                "https://auth.arena.ai:8443/sign-in", false, BlockReason.PORT_NOT_ALLOWED);
+        doc(cases, "unlisted auth subdomain stays refused",
+                "https://login.auth.arena.ai/sign-in", false, BlockReason.HOST_NOT_ALLOWED);
+        doc(cases, "auth look-alike host stays refused",
+                "https://auth.arena.ai.evil.example/sign-in", false, BlockReason.HOST_NOT_ALLOWED);
         doc(cases, "cdn.arena.ai serves no page", "https://cdn.arena.ai/a.js",
                 false, BlockReason.DOCUMENT_NOT_ALLOWED);
         doc(cases, "indexable.arena.ai serves no page", "https://indexable.arena.ai/routes/x.jpg",

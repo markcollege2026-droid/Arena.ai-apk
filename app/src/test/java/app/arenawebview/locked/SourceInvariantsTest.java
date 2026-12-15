@@ -226,6 +226,32 @@ public class SourceInvariantsTest {
     }
 
     @Test
+    public void blockedUrlDetailsAreCapturedAndLoggedOnlyInDebugBuilds() throws Exception {
+        String main = code("app/arenawebview/locked/MainActivity.java");
+        assertTrue("the app must configure URL capture from the build type",
+                main.contains("metrics.setBlockedUrlDiagnosticsEnabled(BuildConfig.DEBUG)"));
+        assertTrue("the copyable report must hide blocked URLs outside debug builds",
+                main.contains("metrics.snapshot(BuildConfig.DEBUG)"));
+        int diagnosticsStart = main.indexOf("private void runPageDiagnostics()");
+        int diagnosticsEnd = main.indexOf("private void copyReportToClipboard(", diagnosticsStart);
+        assertTrue("the existing page-diagnostics copy path must include policy events",
+                diagnosticsStart >= 0 && diagnosticsEnd > diagnosticsStart
+                        && main.substring(diagnosticsStart, diagnosticsEnd)
+                        .contains("metrics.snapshot(BuildConfig.DEBUG)"));
+
+        String client = code("app/arenawebview/locked/web/ArenaWebViewClient.java");
+        int start = client.indexOf("private void logRefusal(");
+        int end = client.indexOf("private static String pathOnly(", start);
+        assertTrue("the debug-only refusal logger must exist", start >= 0 && end > start);
+        String refusalLogger = client.substring(start, end);
+        assertTrue("refused URL logcat lines must be gated by BuildConfig.DEBUG",
+                refusalLogger.contains("if (!BuildConfig.DEBUG)"));
+        assertTrue("the refusal log must include navigation context", refusalLogger.contains("context="));
+        assertTrue("the refusal log must include the host and query-free path",
+                refusalLogger.contains("host=") && refusalLogger.contains("path="));
+    }
+
+    @Test
     public void chromeClientRefusesEscapes() throws Exception {
         String chrome = code("app/arenawebview/locked/web/ArenaWebChromeClient.java");
         assertTrue("the file picker must be intercepted", chrome.contains("onShowFileChooser"));

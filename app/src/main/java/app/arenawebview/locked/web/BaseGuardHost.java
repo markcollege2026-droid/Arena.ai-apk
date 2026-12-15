@@ -7,6 +7,7 @@ import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 
+import app.arenawebview.locked.BuildConfig;
 import app.arenawebview.locked.policy.PolicyResult;
 
 /**
@@ -30,12 +31,16 @@ public abstract class BaseGuardHost implements GuardHost {
 
     @Override
     public void onNavigationBlocked(String url, PolicyResult result) {
-        Log.i(TAG, "blocked navigation: " + (result == null ? "?" : result.describe()));
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "blocked navigation: " + (result == null ? "?" : result.describe()));
+        }
     }
 
     @Override
     public void onPageLoadBlocked(String url, PolicyResult result) {
-        Log.i(TAG, "blocked page load: " + (result == null ? "?" : result.describe()));
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "blocked page load: " + (result == null ? "?" : result.describe()));
+        }
     }
 
     @Override
@@ -71,7 +76,9 @@ public abstract class BaseGuardHost implements GuardHost {
 
     @Override
     public void onPopupBlocked(String url, PolicyResult result) {
-        Log.i(TAG, "popup blocked: " + result.describe());
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "popup blocked: " + (result == null ? "?" : result.describe()));
+        }
     }
 
     @Override

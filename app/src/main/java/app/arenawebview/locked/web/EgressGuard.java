@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 
+import app.arenawebview.locked.BuildConfig;
 import app.arenawebview.locked.net.EgressProxy;
 import app.arenawebview.locked.policy.PolicyConfig;
 import app.arenawebview.locked.policy.PolicyMetrics;
@@ -123,7 +124,9 @@ public final class EgressGuard {
                     proxy = EgressProxy.start(policy, metrics, new EgressProxy.Listener() {
                         @Override
                         public void onTunnelRefused(String host, int port, PolicyResult result) {
-                            Log.w(TAG, "egress refused " + result.describe());
+                            if (BuildConfig.DEBUG) {
+                                Log.w(TAG, "egress refused " + result.describe());
+                            }
                         }
 
                         @Override
@@ -134,7 +137,9 @@ public final class EgressGuard {
 
                         @Override
                         public void onBadRequest(String requestLine) {
-                            Log.w(TAG, "egress rejected a request that is not a CONNECT: " + requestLine);
+                            if (BuildConfig.DEBUG) {
+                                Log.w(TAG, "egress rejected a request that is not a CONNECT: " + requestLine);
+                            }
                         }
 
                         @Override

@@ -110,7 +110,8 @@ public class ArenaWebChromeClient extends WebChromeClient {
         } catch (RuntimeException e) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_POPUPS);
             metrics.recordBlock(app.arenawebview.locked.policy.BlockReason.CAPABILITY_DISABLED,
-                    "", "window.open without a usable transport message");
+                    "", "window.open without a usable transport message",
+                    PolicyMetrics.BlockContext.POPUP_CREATION);
             host.onPopupBlocked("unusable-transport", null);
             onCloseWindow(popup);
             return false;

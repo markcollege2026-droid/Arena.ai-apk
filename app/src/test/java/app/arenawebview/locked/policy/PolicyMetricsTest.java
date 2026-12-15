@@ -51,6 +51,45 @@ public class PolicyMetricsTest {
     }
 
     @Test
+    public void copiedDebugReportIncludesHostPathAndNavigationContextButReleaseOmitsUrlDetails() {
+        PolicyMetrics metrics = new PolicyMetrics();
+        metrics.recordBlock(BlockReason.PORT_NOT_ALLOWED, "",
+                "https://evil.example:8443/oauth/authorize?code=SECRET#fragment",
+                PolicyMetrics.BlockContext.MAIN_FRAME_REDIRECT);
+
+        PolicyMetrics.BlockEvent event = metrics.recentBlocks().get(0);
+        assertEquals(PolicyMetrics.BlockContext.MAIN_FRAME_REDIRECT, event.context());
+        assertEquals("evil.example", event.host());
+        assertEquals("https://evil.example:8443/oauth/authorize", event.url());
+
+        String debugReport = metrics.snapshot(true);
+        assertTrue(debugReport.contains("context=main-frame-redirect"));
+        assertTrue(debugReport.contains("host=evil.example"));
+        assertTrue(debugReport.contains("url=https://evil.example:8443/oauth/authorize"));
+        assertFalse(debugReport.contains("SECRET"));
+        assertFalse(debugReport.contains("fragment"));
+
+        String releaseReport = metrics.snapshot(false);
+        assertTrue(releaseReport.contains("blocked URL details disabled outside debug builds"));
+        assertFalse("release diagnostics must omit the blocked host and URL", releaseReport.contains("evil.example"));
+        assertFalse(releaseReport.contains("/oauth/authorize"));
+    }
+
+    @Test
+    public void disablingBlockedUrlDiagnosticsDoesNotStopCountersOrRetainUrls() {
+        PolicyMetrics metrics = new PolicyMetrics();
+        metrics.setBlockedUrlDiagnosticsEnabled(false);
+        metrics.increment(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS);
+        metrics.recordBlock(BlockReason.HOST_NOT_ALLOWED, "evil.example", "https://evil.example/path",
+                PolicyMetrics.BlockContext.MAIN_FRAME_NAVIGATION);
+
+        assertEquals(1, metrics.count(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS));
+        assertEquals(1, metrics.recordedBlockCount());
+        assertTrue(metrics.recentBlocks().isEmpty());
+        assertFalse(metrics.snapshot(true).contains("evil.example"));
+    }
+
+    @Test
     public void veryLongUrlsAreTruncated() {
         PolicyMetrics metrics = new PolicyMetrics();
         StringBuilder longPath = new StringBuilder("https://evil.example/");

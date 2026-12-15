@@ -72,6 +72,41 @@ public class AllowlistRegressionTest {
     }
 
     @Test
+    public void authHostIsPageCapableWithoutChangingOtherAllowlistBoundaries() {
+        PolicyConfig config = ArenaAllowlist.productionConfig();
+        AllowEntry auth = config.findByHost("auth.arena.ai");
+        assertNotNull("the existing auth host must remain an exact allow-list entry", auth);
+        assertEquals(AllowEntry.Role.PRODUCT, auth.role());
+        assertTrue("first-party auth routes may now be navigated", config.evaluateNavigation(
+                "https://auth.arena.ai/sign-in").isAllowed());
+        assertTrue("auth navigation is valid in the primary WebView",
+                config.evaluatePrimaryDocument("https://auth.arena.ai/oauth/continue").isAllowed());
+        assertTrue("auth pages remain first-party pages", config.isProductNavigation(
+                "https://auth.arena.ai/sign-in"));
+
+        // This is a role restoration on one already-listed host, not a broader host/transport policy.
+        assertEquals("the first-party host set is unchanged", EXPECTED_FIRST_PARTY_HOSTS,
+                ArenaAllowlist.FIRST_PARTY_HOSTS);
+        assertFalse("auth over cleartext must remain blocked",
+                config.evaluateNavigation("http://auth.arena.ai/sign-in").isAllowed());
+        assertFalse("auth on a non-default port must remain blocked",
+                config.evaluateNavigation("https://auth.arena.ai:8443/sign-in").isAllowed());
+        assertFalse("an auth subdomain is not implicitly allowed",
+                config.evaluateNavigation("https://login.auth.arena.ai/sign-in").isAllowed());
+        assertFalse("auth look-alikes are not allowed",
+                config.evaluateNavigation("https://auth.arena.ai.evil.example/sign-in").isAllowed());
+
+        assertEquals("the CDN remains resource-only", AllowEntry.Role.ASSET,
+                config.findByHost("cdn.arena.ai").role());
+        assertEquals("the indexable endpoint remains resource-only", AllowEntry.Role.ASSET,
+                config.findByHost("indexable.arena.ai").role());
+        assertFalse("the CDN must not become a page",
+                config.evaluateNavigation("https://cdn.arena.ai/a.js").isAllowed());
+        assertFalse("the indexable endpoint must not become a page",
+                config.evaluateNavigation("https://indexable.arena.ai/routes/x.jpg").isAllowed());
+    }
+
+    @Test
     public void theThirdPartyHostsAreExactlyTheReviewedSet() {
         assertEquals("this is the whole third-party surface of the app",
                 Arrays.asList(

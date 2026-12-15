@@ -57,6 +57,28 @@ public class NavigationGuardTest {
     }
 
     @Test
+    public void allowsRestoredAuthPageNavigationWithoutWideningTransportOrHostPolicy() {
+        assertFalse("auth.arena.ai pages must be navigable in the primary WebView",
+                client.shouldOverrideUrlLoading(webView,
+                        FakeWebResourceRequest.navigation("https://auth.arena.ai/sign-in")));
+        assertEquals(1, host.metrics().count(PolicyMetrics.Counter.ALLOWED_NAVIGATIONS));
+
+        assertTrue("cleartext auth navigation must remain blocked",
+                client.shouldOverrideUrlLoading(webView,
+                        FakeWebResourceRequest.navigation("http://auth.arena.ai/sign-in")));
+        assertTrue("a non-443 auth port must remain blocked",
+                client.shouldOverrideUrlLoading(webView,
+                        FakeWebResourceRequest.navigation("https://auth.arena.ai:8443/sign-in")));
+        assertTrue("an unlisted auth subdomain must remain blocked",
+                client.shouldOverrideUrlLoading(webView,
+                        FakeWebResourceRequest.navigation("https://login.auth.arena.ai/sign-in")));
+        assertTrue("an auth look-alike must remain blocked",
+                client.shouldOverrideUrlLoading(webView,
+                        FakeWebResourceRequest.navigation("https://auth.arena.ai.evil.example/sign-in")));
+        assertEquals(4, host.metrics().count(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS));
+    }
+
+    @Test
     public void allowsPostNavigationsWithoutTouchingThem() {
         // A "return true" here would silently turn a form POST into a GET; the guard must not do that.
         assertFalse(client.shouldOverrideUrlLoading(webView,
@@ -68,7 +90,10 @@ public class NavigationGuardTest {
         assertTrue(client.shouldOverrideUrlLoading(webView, FakeWebResourceRequest.navigation("https://evil.example/")));
         assertEquals(1, host.metrics().count(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS));
         assertEquals("https://evil.example/", host.lastBlockedNavigation);
-        assertEquals("evil.example", host.metrics().recentBlocks().get(0).host());
+        PolicyMetrics.BlockEvent event = host.metrics().recentBlocks().get(0);
+        assertEquals("evil.example", event.host());
+        assertEquals(PolicyMetrics.BlockContext.MAIN_FRAME_NAVIGATION, event.context());
+        assertEquals("https://evil.example/", event.url());
     }
 
     @Test
@@ -88,6 +113,8 @@ public class NavigationGuardTest {
     public void refusesThirdPartyIframes() {
         assertTrue(client.shouldOverrideUrlLoading(webView, FakeWebResourceRequest.subframe("https://evil.example/frame")));
         assertEquals(1, host.metrics().count(PolicyMetrics.Counter.BLOCKED_REQUESTS));
+        assertEquals(PolicyMetrics.BlockContext.SUBFRAME_NAVIGATION,
+                host.metrics().recentBlocks().get(0).context());
     }
 
 
@@ -137,17 +164,21 @@ public class NavigationGuardTest {
     }
 
     /**
-     * Every refusal is now named in logcat, once per distinct destination, so a page that only half works
-     * can be diagnosed from a log instead of guessed at. The line must carry the reason, the host and the
-     * path - and never the query string, which is where tokens live.
+     * Refusals are captured with their context in the debug diagnostics, with the host and path but
+     * never the query string, which is where tokens live.
      */
     @Test
-    public void everyRefusalIsNamedInTheLogWithHostAndPathOnly() {
+    public void everyRefusalIsCapturedInCopyableDiagnosticsWithHostPathAndContext() {
         client.shouldInterceptRequest(webView, FakeWebResourceRequest.subresource(
                 "https://evil.example:8443/steal?token=supersecret"));
         assertEquals(1, host.metrics().count(PolicyMetrics.Counter.BLOCKED_REQUESTS));
+        PolicyMetrics.BlockEvent event = host.metrics().recentBlocks().get(0);
+        assertEquals("evil.example", event.host());
+        assertEquals(PolicyMetrics.BlockContext.SUBRESOURCE_REQUEST, event.context());
         String report = host.metrics().snapshot();
-        assertTrue("the diagnostics must name the refused host: " + report, report.contains("evil.example"));
+        assertTrue("the copied diagnostics must name the refused host: " + report, report.contains("evil.example"));
+        assertTrue("the copied diagnostics must name the request context: " + report,
+                report.contains("context=subresource-request"));
         assertFalse("no query string may be recorded: " + report, report.contains("supersecret"));
     }
 
@@ -155,6 +186,8 @@ public class NavigationGuardTest {
     public void refusesRedirectsToThirdParties() {
         assertTrue(client.shouldOverrideUrlLoading(webView, FakeWebResourceRequest.redirect("https://evil.example/")));
         assertEquals(1, host.metrics().count(PolicyMetrics.Counter.BLOCKED_REDIRECTS));
+        assertEquals(PolicyMetrics.BlockContext.MAIN_FRAME_REDIRECT,
+                host.metrics().recentBlocks().get(0).context());
         // ... and the redirect target is refused at the network layer as well.
         WebResourceResponse response = client.shouldInterceptRequest(webView,
                 new FakeWebResourceRequest("https://evil.example/step2", true, true, false, "GET"));

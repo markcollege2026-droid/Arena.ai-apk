@@ -130,11 +130,12 @@ public final class ArenaAllowlist {
         List<AllowEntry> entries = new ArrayList<AllowEntry>();
         entries.add(AllowEntry.anyPath("arena.ai", "The product itself (canonical host)."));
         entries.add(AllowEntry.anyPath("www.arena.ai", "Canonical alternate host for the same site."));
-        // Live audit (2026-11-26, docs/evidence/site-audit/site-audit.md): these three hosts still
-        // serve data to the app but their document roots are 404. They are first-party *endpoints*,
-        // not pages, so the resource-only role is the accurate description.
-        entries.add(AllowEntry.resourceOnly("auth.arena.ai", Collections.<String>emptyList(),
-                "First-party authentication endpoint; serves no page at its root (HTTP 404)."));
+        // auth.arena.ai is a first-party authentication host. It may serve both auth resources and
+        // navigable pages in the sign-in flow; exact-host matching still excludes every other subdomain.
+        entries.add(AllowEntry.anyPath("auth.arena.ai",
+                "First-party authentication flow pages and API resources."));
+        // Live audit (2026-11-26, docs/evidence/site-audit/site-audit.md): these endpoints serve data,
+        // but their document roots are 404, so they remain resource-only and never page-capable.
         entries.add(AllowEntry.resourceOnly("cdn.arena.ai", Collections.<String>emptyList(),
                 "First-party static asset CDN; serves no page at its root (HTTP 404)."));
         entries.add(AllowEntry.resourceOnly("indexable.arena.ai", Collections.<String>emptyList(),
@@ -240,8 +241,8 @@ public final class ArenaAllowlist {
     public static List<String> thirdPartyHosts() {
         List<String> hosts = new ArrayList<String>();
         for (AllowEntry entry : activeEntries()) {
-            // auth./cdn./indexable. are first-party endpoints with a resource-only role; they are not
-            // third-party hosts even though they are not navigable pages.
+            // auth./cdn./indexable. are first-party endpoints, not third-party hosts; cdn. and
+            // indexable. remain resource-only while auth. is page-capable for the sign-in flow.
             if (!FIRST_PARTY_HOSTS.contains(entry.host())) {
                 hosts.add(entry.host());
             }

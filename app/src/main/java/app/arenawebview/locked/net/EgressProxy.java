@@ -241,7 +241,8 @@ public final class EgressProxy implements Closeable {
             PolicyResult decision = policy.evaluateTunnel(request.host, request.port);
             if (!decision.isAllowed()) {
                 metrics.increment(PolicyMetrics.Counter.BLOCKED_TUNNELS);
-                metrics.recordBlock(decision.reason(), decision.canonicalHost(), decision.rawUrl());
+                metrics.recordBlock(decision.reason(), decision.canonicalHost(), decision.rawUrl(),
+                        PolicyMetrics.BlockContext.EGRESS_TUNNEL);
                 if (listener != null) {
                     listener.onTunnelRefused(request.host, request.port, decision);
                 }

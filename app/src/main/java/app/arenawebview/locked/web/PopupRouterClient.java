@@ -82,7 +82,7 @@ public final class PopupRouterClient extends ArenaWebViewClient {
             finish();
             return true;
         }
-        return handle(request.getUrl().toString(), request.isForMainFrame());
+        return handle(request.getUrl().toString(), request.isForMainFrame(), request.isRedirect());
     }
 
     @Override
@@ -91,10 +91,10 @@ public final class PopupRouterClient extends ArenaWebViewClient {
         // The legacy callback carries no frame information; treating it as a main frame is the
         // conservative reading (Chromium uses the WebResourceRequest overload above on every API level
         // this app supports).
-        return handle(url, true);
+        return handle(url, true, false);
     }
 
-    private boolean handle(String url, boolean mainFrame) {
+    private boolean handle(String url, boolean mainFrame, boolean redirect) {
         GuardHost host = host();
         if (url == null || url.isEmpty()) {
             finish();
@@ -117,7 +117,12 @@ public final class PopupRouterClient extends ArenaWebViewClient {
             } else {
                 host.metrics().increment(PolicyMetrics.Counter.BLOCKED_REQUESTS);
             }
-            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url);
+            PolicyMetrics.BlockContext context = mainFrame
+                    ? (redirect ? PolicyMetrics.BlockContext.POPUP_MAIN_FRAME_REDIRECT
+                            : PolicyMetrics.BlockContext.POPUP_MAIN_FRAME_NAVIGATION)
+                    : (redirect ? PolicyMetrics.BlockContext.POPUP_SUBFRAME_REDIRECT
+                            : PolicyMetrics.BlockContext.POPUP_SUBFRAME_NAVIGATION);
+            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url, context);
             if (mainFrame) {
                 host.onPopupBlocked(url, result);
             }

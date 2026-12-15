@@ -172,6 +172,7 @@ public class MainActivity extends Activity implements GuardHost {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        metrics.setBlockedUrlDiagnosticsEnabled(BuildConfig.DEBUG);
         Log.i(TAG, "start with policy:\n" + policy.describe());
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
@@ -336,8 +337,11 @@ public class MainActivity extends Activity implements GuardHost {
         PolicyResult result = policy.evaluateNavigation(current);
         if (!result.isAllowed()) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS);
-            metrics.recordBlock(result.reason(), result.canonicalHost(), current);
-            Log.w(TAG, "reload (" + source + ") refused, current page failed verification: " + result.describe());
+            metrics.recordBlock(result.reason(), result.canonicalHost(), current,
+                    PolicyMetrics.BlockContext.RELOAD_VERIFICATION);
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "reload (" + source + ") refused, current page failed verification: " + result.describe());
+            }
             pullToRefresh.finishRefreshing();
             loadVerifiedDestination(policy.primaryUrl(), source + ":unverified");
             return;
@@ -450,9 +454,9 @@ public class MainActivity extends Activity implements GuardHost {
             }
             return true;
         }
-        // Three quick volume-up presses copy a full page-diagnostics report (app, device, live page
-        // geometry) to the clipboard. Volume keys are observed, never consumed: the volume rocker
-        // keeps doing what it always did.
+        // Three quick volume-up presses copy a full page-diagnostics report (app, device, policy
+        // events and live page geometry) to the clipboard. Blocked URL details are debug-only.
+        // Volume keys are observed, never consumed: the volume rocker keeps doing what it always did.
         if (event != null && event.getAction() == KeyEvent.ACTION_DOWN
                 && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP
                 && event.getRepeatCount() == 0) {
@@ -471,14 +475,16 @@ public class MainActivity extends Activity implements GuardHost {
     }
 
     /**
-     * Gathers everything needed to debug a layout report from this exact device: the app and
-     * device facts, then the geometry the page itself sees. The dump runs in the page that is on
+     * Gathers the app/device facts and policy diagnostics, then the geometry the page itself sees.
+     * Blocked URL details are included only in debug builds. The dump runs in the page that is on
      * screen right now - including a half-open dialog - and lands in the clipboard, ready to paste
      * into a report.
      */
     private void runPageDiagnostics() {
         String header = "arena-webview-locked page diagnostics\n"
-                + PageDiagnostics.describeDevice(this, webView) + '\n';
+                + PageDiagnostics.describeDevice(this, webView) + '\n'
+                + "\n=== policy diagnostics ===\n"
+                + metrics.snapshot(BuildConfig.DEBUG) + '\n';
         Log.i(TAG, "page diagnostics requested");
         if (webView == null) {
             copyReportToClipboard(header + "\n(no web view)");
@@ -545,8 +551,11 @@ public class MainActivity extends Activity implements GuardHost {
         PolicyResult result = policy.evaluateNavigation(current);
         if (!result.isAllowed()) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS);
-            metrics.recordBlock(result.reason(), result.canonicalHost(), current);
-            Log.w(TAG, "restored session refused: " + result.describe());
+            metrics.recordBlock(result.reason(), result.canonicalHost(), current,
+                    PolicyMetrics.BlockContext.RESTORE_VERIFICATION);
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "restored session refused: " + result.describe());
+            }
             try {
                 view.stopLoading();
                 view.clearHistory();
@@ -778,8 +787,11 @@ public class MainActivity extends Activity implements GuardHost {
                 target = target + " component=" + intent.getComponent().flattenToShortString();
             }
         }
-        metrics.recordBlock(app.arenawebview.locked.policy.BlockReason.EXTERNAL_INTENT_BLOCKED, "", target);
-        Log.i(TAG, "blocked attempt to start another activity: " + target);
+        metrics.recordBlock(app.arenawebview.locked.policy.BlockReason.EXTERNAL_INTENT_BLOCKED, "", target,
+                PolicyMetrics.BlockContext.EXTERNAL_INTENT);
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "blocked attempt to start another activity: " + target);
+        }
         onMessage("This app does not open other apps");
     }
 
@@ -827,8 +839,11 @@ public class MainActivity extends Activity implements GuardHost {
         PolicyResult result = policy.evaluateNavigation(url);
         if (!result.isAllowed()) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS);
-            metrics.recordBlock(result.reason(), result.canonicalHost(), url);
-            Log.w(TAG, "refused internal load (" + source + "): " + result.describe());
+            metrics.recordBlock(result.reason(), result.canonicalHost(), url,
+                    PolicyMetrics.BlockContext.INTERNAL_NAVIGATION);
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "refused internal load (" + source + "): " + result.describe());
+            }
             return;
         }
         if (!EgressGuard.isReady()) {
@@ -891,7 +906,9 @@ public class MainActivity extends Activity implements GuardHost {
     public void onRecoveryRequired(String reason, String offendingUrl) {
         hideRefreshSpinner();
         metrics.increment(PolicyMetrics.Counter.RECOVERY_RELOADS);
-        Log.w(TAG, "recovery (" + reason + ") from " + offendingUrl);
+        if (BuildConfig.DEBUG) {
+            Log.w(TAG, "recovery (" + reason + ") after a URL failed final verification");
+        }
         // A page that ended up somewhere unverified takes its sign-in window down with it.
         closeSignInWindow("recovery:" + reason);
         if (overlay.isOverlayVisible()) {
@@ -1584,8 +1601,11 @@ public class MainActivity extends Activity implements GuardHost {
         if (result.isAllowed()) {
             return;
         }
-        metrics.recordBlock(result.reason(), result.canonicalHost(), current);
-        Log.w(TAG, "watchdog found a non-approved URL, resetting: " + result.describe());
+        metrics.recordBlock(result.reason(), result.canonicalHost(), current,
+                PolicyMetrics.BlockContext.PRIMARY_WATCHDOG);
+        if (BuildConfig.DEBUG) {
+            Log.w(TAG, "watchdog found a non-approved URL, resetting: " + result.describe());
+        }
         if (overlay.isOverlayVisible()) {
             return;
         }
@@ -1622,8 +1642,11 @@ public class MainActivity extends Activity implements GuardHost {
                 ? PolicyResult.block(app.arenawebview.locked.policy.BlockReason.DOCUMENT_NOT_ALLOWED,
                         result.canonicalHost(), current, "not a sign-in or connector page")
                 : result;
-        metrics.recordBlock(reported.reason(), reported.canonicalHost(), current);
-        Log.w(TAG, "sign-in window was on a non-approved URL, closing it: " + reported.describe());
+        metrics.recordBlock(reported.reason(), reported.canonicalHost(), current,
+                PolicyMetrics.BlockContext.AUTH_WINDOW_WATCHDOG);
+        if (BuildConfig.DEBUG) {
+            Log.w(TAG, "sign-in window was on a non-approved URL, closing it: " + reported.describe());
+        }
         closeSignInWindow("watchdog:" + (result.reason() == null ? "?" : result.reason().name()));
     }
 
@@ -1635,7 +1658,7 @@ public class MainActivity extends Activity implements GuardHost {
     public String diagnosticsReport() {
         return "policy:\n" + policy.describe()
                 + "\nallowed hosts: " + ArenaAllowlist.allowedHosts() + "\n\n"
-                + metrics.snapshot();
+                + metrics.snapshot(BuildConfig.DEBUG);
     }
 
     private String describeDestination(String url, PolicyResult result) {

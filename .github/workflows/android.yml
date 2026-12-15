@@ -5,8 +5,8 @@ name: Android CI
 # Jobs
 #   unit-tests          - the security core on the JVM: URL policy, allow-list, back navigation,
 #                         manifest/network-config and source invariants. Fast and blocking.
-#   build-apk           - debug + release APKs, plus a verification pass over the *shipped* APK
-#                         (badging: package name, permissions, not debuggable, minSdk).
+#   build-apk           - debug + release APKs, an explicitly named debug artifact for user testing,
+#                         and badging checks over both build types.
 #   instrumented-tests  - the same guards on a real Android emulator with a real WebView.
 #                         Not a dependency of the release job, so emulator flakiness can never block
 #                         a build - but it is reported honestly (red means red).
@@ -189,6 +189,40 @@ jobs:
             run_build
           fi
           test "$(cat /tmp/gradle-exit)" = 0
+
+      - name: Verify the debug APK for user testing
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          "$AAPT2" dump badging "$APK" > debug-apk-badging.txt
+          cat debug-apk-badging.txt
+
+          fail=0
+          check() { # name, pattern, expect_present(1/0)
+            if grep -qE "$2" debug-apk-badging.txt; then found=1; else found=0; fi
+            if [ "$found" -ne "$3" ]; then echo "FAILED: $1"; fail=1; else echo "ok: $1"; fi
+          }
+
+          check "package id"                "package: name='app.arenawebview.locked'" 1
+          check "debug APK is debuggable"   "application-debuggable" 1
+          check "INTERNET permission"       "uses-permission: name='android.permission.INTERNET'" 1
+          check "no CAMERA permission"      "uses-permission: name='android.permission.CAMERA'" 0
+          check "no location permission"    "uses-permission: name='android.permission.ACCESS_FINE_LOCATION'" 0
+          check "no storage permission"     "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE'" 0
+          check "no READ_CONTACTS"          "uses-permission: name='android.permission.READ_CONTACTS'" 0
+          exit $fail
+
+      - name: Publish the debug APK for user testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-webview-debug-apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            debug-apk-badging.txt
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Verify the release APK
         run: |
