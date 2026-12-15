@@ -13,7 +13,6 @@
 "/api/product_tours/?token="
 "/api/surveys/?token="
 "/api/web_experiments/?token="
-"/auth/"
 "/images/cta/arena-api.webp"
 "/leaderboard/agent/work/visual-arts-design"
 "/leaderboard/code/webdev/reference-based-design"

@@ -1,7 +1,7 @@
 # Live site audit
 
-Run: https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/49643413178
-UTC: 2026-12-15 20:47:45
+Run: https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/49670776310
+UTC: 2026-12-15 23:10:30
 
 | Probe | HTTP | Requested | Effective |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ UTC: 2026-12-15 20:47:45
 | docs-agent | 200 | https://help.arena.ai/articles/5432423882-how-to-use-agent-mode | https://help.arena.ai/articles/5432423882-how-to-use-agent-mode |
 | docs-coding | 200 | https://help.arena.ai/articles/1655691990-how-to-use-coding-in-agent-mode | https://help.arena.ai/articles/1655691990-how-to-use-coding-in-agent-mode |
 | docs-account | 200 | https://help.arena.ai/articles/7258407731-arena-how-to-create-an-account | https://help.arena.ai/articles/7258407731-arena-how-to-create-an-account |
-| oauth-google | 200 | https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=example.invalid&redirect_uri=https%3A%2F%2Farena.ai%2F | https://accounts.google.com/signin/oauth/error?authError=Cg9pbnZhbGlkX3JlcXVlc3QSIU1pc3NpbmcgcmVxdWlyZWQgcGFyYW1ldGVyOiBzY29wZRo3aHR0cHM6Ly9kZXZlbG9wZXJzLmdvb2dsZS5jb20vaWRlbnRpdHkvcHJvdG9jb2xzL29hdXRoMiCQAw&flowName=GeneralOAuthFlow&client_id=example.invalid&as=S467668%3A1797367591467426&aes=AYsA2T1t8YatoJsXRk2psKE3xII0 |
+| oauth-google | 200 | https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=example.invalid&redirect_uri=https%3A%2F%2Farena.ai%2F | https://accounts.google.com/signin/oauth/error?authError=Cg9pbnZhbGlkX3JlcXVlc3QSIU1pc3NpbmcgcmVxdWlyZWQgcGFyYW1ldGVyOiBzY29wZRo3aHR0cHM6Ly9kZXZlbG9wZXJzLmdvb2dsZS5jb20vaWRlbnRpdHkvcHJvdG9jb2xzL29hdXRoMiCQAw&flowName=GeneralOAuthFlow&client_id=example.invalid&as=S-1388770067%3A1797376177787089&aes=AYsA2T1t8YatoJsXRk2psKE3xII0 |
 | oauth-github | 200 | https://github.com/login/oauth/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://github.com/login?client_id=example&return_to=%2Flogin%2Foauth%2Fauthorize%3Fclient_id%3Dexample%26redirect_uri%3Dhttps%253A%252F%252Farena.ai%252F%26response_type%3Dcode |
 | oauth-notion | 200 | https://api.notion.com/v1/oauth/authorize?owner=user&response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://app.notion.com/install-integration?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F&owner=user |
 | oauth-linear | 200 | https://linear.app/oauth/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://linear.app/oauth/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F |
@@ -49,7 +49,6 @@ UTC: 2026-12-15 20:47:45
 ## Script references to OAuth/connector hosts
 ```text
  items-center gap-1",children:[g,w]}),R[13]=g,R[14]=w,R[15]=v):v=R[15],R[16]!==F.description||R[17]!==F.slug?(C=(0,i.getConnectorDescription)(F.slug,F.description),R[16]=F.description,R[17]=F.slug,R[18]=C):C=R[18],R[19]!==C?(N=(0,t.jsx)("p",{lang:"en",className:"text-text-tertiary body-xs
- tp:if(ea)return(0,t.jsxs)(t.Fragment,{children:[(0,t.jsx)(D.f,{}),(0,t.jsx)(A.f,{header:(0,t.jsx)(T.f,{inHomepage:!0}),connectorsEnabled:b,hero:(0,t.jsx)(tr,{evaluationFormProps:em,textAreaRef:w,fileInputRef:S,layout:"homepageHero"})})]});return(0,t.jsxs)(t.Fragment,{children:[(0,t.jsx)(D
 !0,i&&l("failed")}))}let u=setTimeout(()=>{i=!0,r||l(s())},3e5);Q=a,window.addEventListener("focus",c)}(e,async()=>{let{connectors:t}=await _.mutateAsync();return t.some(t=>t.slug===e&&"connected"===t.authStatus)})},p[0]=v,p[1]=P,p[2]=w,p[3]=C,p[4]=_,p[5]=S,p[6]=k,p[7]=e):e=p[7],p[8]!==v||
 "connector_prompt_clicked",params:{prompt_id:e,connector_slug:n,source:"landing"}})},"N",0,function(e,n){t.analytics.capture({action:"connector_toggled",params:{slug:e,enabled:n}})},"D",0,function(e){return 0===e.len
 "span",{className:k,children:(0,t.jsx)(j,{})})]}):(0,t.jsxs)("button",{type:"button","aria-label":X("row.connectLabel",{connector:s.GITHUB_BRAND_NAME}),"aria-busy":T,disabled:T,onClick:V,className:(0,y.c)("group/connector-row text-start disabled:cursor-not-allowed disabled:opacity-50",N),
@@ -98,7 +97,6 @@ LOG:e.i(123164).NEXTJS_URLS.blog,DISCORD:"https://discord.gg/arena-ai",X_PLATFOR
 Please report this to https://github.com/markedjs/marked.`,e){let e="<p>An error occurred:</p><pre>"+dl(n.message+"",!0)+"</pre>";return t?Promise.resolve(e):e}if(t)return Promise.reject(n);throw n}}}
 Provider");return e}])},505280,e=>{"use strict";var t=e.i(696057);e.s(["W",0,function(e,n){t.analytics.capture({action:"connector_connect_completed",params:{slug:e,outcome:n}})},"w",0,function(e){t.analytics.capture({action:"connector_connect_started",params:{slug:e}})},"x",0,function(e){
 STATUS.CONNECTED,{connect:v,isPending:w}=(0,d.$)(),y=(0,u.o)(g),A=(0,u.o)(b),N=(0,u.o)(f),k=!x&&null!=_.data,I=(0,c.r)("connectors");return m[0]!==N||m[1]!==v||m[2]!==x||m[3]!==y||m[4]!==w||m[5]!==A||m[6]!==I?(e=x?(0,t.jsxs)("div",{className:"flex w-full items-center gap-2 px-3 py-2",child
-["language_changed","translation_report_opened","survey sent"]),v=new Set(["chat_input_started","composer_mode_select","connector_prompt_clicked","edit_image_attach_result","edit_video_attach_result","homepage_cta_click","homepage_section_click","homepage_section_view","model_selected","m
 [13]=o,d[14]=l):l=d[14],l}function C(){let e,r,a,i,o,l=(0,n.c)(13),{isCodingSession:d}=(0,v.F)(),u=(0,M.f)(),p=(0,c.r)("connectors.github");return l[0]!==p?(e=p("togglePanel"),l[0]=p,l[1]=e):e=l[1],l[2]!==p?(r=p("togglePanel"),l[2]=p,l[3]=r):r=l[3],l[4]!==d||l[5]!==r?(a=(0,t.jsx)(w.H,{labe
 [2]!==u||c[3]!==d?(t=u===d?p:(0,a.d)(d),c[1]=p,c[2]=u,c[3]=d,c[4]=t):t=c[4];let i=t;c[5]!==i?(r=i.slice(0,n.MAX_ENABLED_CONNECTORS_PER_TURN),c[5]=i,c[6]=r):r=c[6],l=r}return l}],708846);var l=e.i(239961),c=e.i(820388);let d={agentic_chat_submit:3e4,chat_submit:15e3,review_feedback:15e3},u=
 ]!==B||h[11]!==b||h[12]!==U||h[13]!==T||h[14]!==P||h[15]!==H||h[16]!==X?(o=x?(0,t.jsxs)("div",{className:(0,y.c)("group/connector-row",N,H,b&&"cursor-not-allowed"),children:[(0,t.jsx)(A.E,{slug:r.FEATURED_CODING_GITHUB_SLUG,size:A.r,className:"shrink-0"}),(0,t.jsx)("span",{className:"text
@@ -117,7 +115,6 @@ eneral","general"],["notifications","notifications"],["desktop","desktop"],["key
 ent){if(M.current=!0,h(u.linkToken),!e){(0,y.W)(u.slug,"exited"),p(u.slug),L().catch(C);return}k(),L().then(e=>{let t=e.connectors.some(e=>e.slug===u.slug&&"connected"===e.authStatus);(0,y.W)(u.slug,t?"connected":"failed")}).catch(()=>(0,y.W)(u.slug,"failed")).finally(()=>p(u.slug))}},d[0]
 er(e=>"connected"===e.authStatus&&!t.has(e.slug)&&!d(e.slug)).sort((e,t)=>o(e.slug).localeCompare(o(t.slug)))}n.GENERIC_CONNECTOR_FALLBACK_ICON="mdi:connection";let p={google_drive:"Drive",google_docs:"Docs",google_calendar:"Calendar",google_slides:"Slides",google_sheets:"Sheets"}},333351
 er(t=>`${(0,r.resolveConnectorExploreCardLabel)(t)} ${(0,i.getConnectorDescription)(t.slug,t.description)}`.toLowerCase().includes(e)),c[3]=y,c[4]=m,c[5]=a}else a=c[5];let x=a;if(0===x.length&&y.length>0&&null!=g){let e;return c[6]
-every(e=>n.utm[e]===f[e])&&n.clicks.join(",")===m.join(",")))return null;let v=null!=y&&(y===c.hostname.toLowerCase()||"accounts.google.com"===y||s.some(e=>y===e||y.endsWith(`.${e}`))),I=v&&g?.search.includes("__cf_chl_")===!0;if(v)if(I&&_)l="challenge_obscured";else{if(null!=n)return null;l=I?"cha
 ex w-full flex-col items-start gap-4 p-4";function k(e){let r,i,a,s,l,c,u,d=(0,n.c)(16),{sessionSurface:h}=e,g=(0,f.r)("connectors.exploreDialog");return d[0]!==g?(r=g("title"),d[0]=g,d[1]=r):r=d[1],d[2]!==r?(i=(0,t.jsx)(o.F,{className:"text-text-primary body-lg w-full overflow-hidden trun
 e}`);return i.data}function z(e){return e.userId}let G=e=>(0,p.P)((0,n.f)({queryKey:[P,"catalog",e],queryFn:()=>q("/api/connectors",T),staleTime:3e5,refetchOnWindowFocus:!0,select:e=>e.connectors}));function D(e){return e.userId}function $(e){return e.userId}function K(){let e,n,i,a=(0,t.c
 f.label||m[31]!==f.unusable||m[32]!==b?(s=f.unusable?(0,t.jsx)("button",{type:"button","aria-label":b("reconnectLabel",{connector:f.label}),disabled:f.isDisconnecting||f.isMintingLink||!f.authVerified,onClick:f.handleReconnect,className:"text-text-tertiary hover:text-text-primary shrink-0
@@ -205,7 +202,6 @@ scripts discovered: 60, fetched: 60
 "/api/product_tours/?token="
 "/api/surveys/?token="
 "/api/web_experiments/?token="
-"/auth/"
 "/images/cta/arena-api.webp"
 "/leaderboard/agent/work/visual-arts-design"
 "/leaderboard/code/webdev/reference-based-design"
