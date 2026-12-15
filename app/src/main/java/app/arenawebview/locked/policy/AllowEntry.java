@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One entry of the allow-list: an <em>exact</em> host plus an optional set of allowed path prefixes.
+ * One entry of the allow-list: an <em>exact</em> host plus optional allowed path prefixes or exact paths.
  *
  * <p>There is deliberately <b>no wildcard support</b>. An entry matches a host if and only if the
  * canonical host is byte-for-byte equal to {@link #host}. That single design decision is what makes
@@ -50,8 +50,11 @@ public final class AllowEntry {
     /** Exact canonical host, lower case, ASCII. */
     private final String host;
 
-    /** Allowed path prefixes; empty list means "any path on this host". */
+    /** Allowed path prefixes or exact paths; an empty list means any path on this host. */
     private final List<String> pathPrefixes;
+
+    /** Whether the configured paths are exact matches rather than prefixes. */
+    private final boolean exactPathOnly;
 
     /** Human readable justification, shown in the diagnostics report. */
     private final String purpose;
@@ -65,13 +68,18 @@ public final class AllowEntry {
      * @param purpose      why this host is reachable, for auditability
      */
     public AllowEntry(String host, List<String> pathPrefixes, String purpose) {
-        this(host, pathPrefixes, purpose, Role.PRODUCT);
+        this(host, pathPrefixes, purpose, Role.PRODUCT, false);
     }
 
     /**
      * @param role what the entry is for; {@link Role#ASSET} means "sub-resources only, never a page"
      */
     public AllowEntry(String host, List<String> pathPrefixes, String purpose, Role role) {
+        this(host, pathPrefixes, purpose, role, false);
+    }
+
+    private AllowEntry(String host, List<String> pathPrefixes, String purpose, Role role,
+                       boolean exactPathOnly) {
         String canonical = UrlPolicy.canonicalizeHost(host);
         if (canonical == null) {
             // A malformed allow-list entry is a programming error and must fail loudly at start-up
@@ -93,6 +101,7 @@ public final class AllowEntry {
         }
         this.host = canonical;
         this.pathPrefixes = Collections.unmodifiableList(cleaned);
+        this.exactPathOnly = exactPathOnly;
         this.purpose = purpose == null ? "" : purpose;
         this.role = role == null ? Role.PRODUCT : role;
     }
@@ -122,6 +131,11 @@ public final class AllowEntry {
      */
     public static AllowEntry connector(String host, List<String> pathPrefixes, String purpose) {
         return new AllowEntry(host, pathPrefixes, purpose, Role.CONNECTOR);
+    }
+
+    /** Convenience factory for a connector callback that is allowed at one exact path only. */
+    public static AllowEntry connectorExactPath(String host, String exactPath, String purpose) {
+        return new AllowEntry(host, Collections.singletonList(exactPath), purpose, Role.CONNECTOR, true);
     }
 
     /** True when this host may serve sub-resources but must never become the visible document. */
@@ -166,7 +180,7 @@ public final class AllowEntry {
     }
 
     /**
-     * Match the raw (still percent-encoded) path of a request against this entry's prefixes.
+     * Match the raw (still percent-encoded) path against this entry's exact route or prefixes.
      *
      * <p>Matching is done on the <em>raw</em> path on purpose. Percent-decoding before the comparison
      * would let {@code /recaptcha%2f..%2fanything} look like it starts with {@code /recaptcha/}. Any
@@ -179,6 +193,9 @@ public final class AllowEntry {
         }
         if (rawPath == null || rawPath.indexOf('%') >= 0 || rawPath.contains("..")) {
             return false;
+        }
+        if (exactPathOnly) {
+            return pathPrefixes.contains(rawPath);
         }
         for (String prefix : pathPrefixes) {
             if (rawPath.startsWith(prefix)) {
@@ -197,10 +214,11 @@ public final class AllowEntry {
         if (pathPrefixes.isEmpty()) {
             return "AllowEntry{" + host + " any path}";
         }
-        return "AllowEntry{" + host + " paths=" + pathPrefixes + "}";
+        return "AllowEntry{" + host + (exactPathOnly ? " exactPaths=" : " paths=")
+                + pathPrefixes + "}";
     }
 
-    /** Equality is host+paths only; used by regression tests. */
+    /** Equality includes host, paths, and whether path matching is exact or prefix-based. */
     @Override
     public boolean equals(Object other) {
         if (this == other) {
@@ -210,12 +228,13 @@ public final class AllowEntry {
             return false;
         }
         AllowEntry that = (AllowEntry) other;
-        return host.equals(that.host) && pathPrefixes.equals(that.pathPrefixes);
+        return host.equals(that.host) && pathPrefixes.equals(that.pathPrefixes)
+                && exactPathOnly == that.exactPathOnly;
     }
 
     @Override
     public int hashCode() {
-        return host.hashCode() * 31 + pathPrefixes.hashCode();
+        return (host.hashCode() * 31 + pathPrefixes.hashCode()) * 31 + (exactPathOnly ? 1 : 0);
     }
 
     /** Renders the entry in a stable, lower-case form for reporting. */
@@ -229,7 +248,7 @@ public final class AllowEntry {
             sb.append(" [connector sign-in window only]");
         }
         if (isPathRestricted()) {
-            sb.append(" paths=").append(pathPrefixes);
+            sb.append(exactPathOnly ? " exactPaths=" : " paths=").append(pathPrefixes);
         }
         if (!purpose.isEmpty()) {
             sb.append("  // ").append(purpose);

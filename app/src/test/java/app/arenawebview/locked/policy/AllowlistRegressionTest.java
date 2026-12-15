@@ -140,7 +140,7 @@ public class AllowlistRegressionTest {
         AllowEntry callback = config.findByHost("ah.merge.dev");
         assertNotNull("the captured callback host must be an explicit entry", callback);
         assertEquals(AllowEntry.Role.CONNECTOR, callback.role());
-        assertEquals(Arrays.asList("/oauth/callback/"), callback.pathPrefixes());
+        assertEquals(Arrays.asList("/oauth/callback"), callback.pathPrefixes());
 
         String callbackUrl = "https://ah.merge.dev/oauth/callback?code=synthetic&state=synthetic";
         assertTrue("the observed callback may load in the promoted OAuth window",
@@ -155,6 +155,10 @@ public class AllowlistRegressionTest {
                 config.evaluateNavigation("https://ah.merge.dev/").isAllowed());
         assertFalse("an adjacent path is not implicitly allowed",
                 config.evaluateNavigation("https://ah.merge.dev/oauth/authorize").isAllowed());
+        assertFalse("the callback path does not grant a trailing-slash variant",
+                config.evaluateNavigation("https://ah.merge.dev/oauth/callback/").isAllowed());
+        assertFalse("the callback path does not grant nested routes",
+                config.evaluateNavigation("https://ah.merge.dev/oauth/callback/continue").isAllowed());
         assertFalse("a look-alike suffix is not part of the callback path",
                 config.evaluateNavigation("https://ah.merge.dev/oauth/callback-evil").isAllowed());
         assertFalse("encoded delimiters cannot escape the callback path pin",

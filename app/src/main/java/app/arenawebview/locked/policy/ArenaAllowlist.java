@@ -182,11 +182,10 @@ public final class ArenaAllowlist {
         entries.add(AllowEntry.connector("www.dropbox.com",
                 paths("/oauth2/authorize", "/oauth2/authorize_error", "/login"),
                 "Dropbox OAuth consent, its error page, and the login screen."));
-        // Exact callback host/path captured in the Pixel 8 Agent Mode diagnostics (2026-12-15).
-        // Keep it connector-window-only; the trailing slash enforces a path boundary and also matches
-        // the callback's exact /oauth/callback route.
-        entries.add(AllowEntry.connector("ah.merge.dev", Collections.singletonList("/oauth/callback/"),
-                "Captured Merge-hosted OAuth return; exact host and slash-bounded callback path only."));
+        // Exact callback destination captured in the Pixel 8 Agent Mode diagnostics (2026-12-15).
+        // Keep both the host and path exact, and connector-window-only.
+        entries.add(AllowEntry.connectorExactPath("ah.merge.dev", "/oauth/callback",
+                "Captured Merge-hosted OAuth return; exact host and callback path only."));
         return Collections.unmodifiableList(entries);
     }
 

@@ -416,6 +416,10 @@ public final class PolicyCases {
 
         doc(cases, "Merge callback host root is outside the captured route",
                 "https://ah.merge.dev/", false, BlockReason.PATH_NOT_ALLOWED);
+        doc(cases, "Merge callback trailing slash is not the captured path",
+                "https://ah.merge.dev/oauth/callback/", false, BlockReason.PATH_NOT_ALLOWED);
+        doc(cases, "Merge callback nested route stays blocked",
+                "https://ah.merge.dev/oauth/callback/continue", false, BlockReason.PATH_NOT_ALLOWED);
         doc(cases, "Merge callback look-alike suffix stays blocked",
                 "https://ah.merge.dev/oauth/callback-evil", false, BlockReason.PATH_NOT_ALLOWED);
         doc(cases, "encoded Merge callback path escape stays blocked",

@@ -279,6 +279,8 @@ public class ConnectorWindowTest {
                 {"https://evil.example/oauth/authorize", BlockReason.HOST_NOT_ALLOWED.name()},
                 {"https://api.notion.com/v1/users", BlockReason.PATH_NOT_ALLOWED.name()},
                 {"https://ah.merge.dev/", BlockReason.PATH_NOT_ALLOWED.name()},
+                {"https://ah.merge.dev/oauth/callback/", BlockReason.PATH_NOT_ALLOWED.name()},
+                {"https://ah.merge.dev/oauth/callback/continue", BlockReason.PATH_NOT_ALLOWED.name()},
                 {"https://ah.merge.dev/oauth/callback-evil", BlockReason.PATH_NOT_ALLOWED.name()},
                 {"https://evil.ah.merge.dev/oauth/callback", BlockReason.HOST_NOT_ALLOWED.name()},
                 {"http://ah.merge.dev/oauth/callback", BlockReason.SCHEME_NOT_HTTPS.name()},
