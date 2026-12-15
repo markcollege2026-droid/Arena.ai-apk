@@ -152,10 +152,11 @@ public final class ArenaAllowlist {
     }
 
     /**
-     * Agent Mode connector OAuth pages. These are the hosts that the live Arena documentation and
-     * provider OAuth APIs actually use (see docs/evidence/site-audit/site-audit.md). Every entry is
-     * exact-host and path-pinned, and the role is {@code CONNECTOR}: the URL may be displayed in the
-     * one in-app OAuth window, never in the main WebView and never in a general-purpose browser.
+     * Agent Mode connector OAuth pages and callback routes. Provider pages are backed by the live
+     * Arena site audit (see docs/evidence/site-audit/site-audit.md); the Merge callback below is an
+     * additional exact route captured in device diagnostics. Each entry is exact-host and path-pinned;
+     * a {@code CONNECTOR} URL may be displayed only in the in-app OAuth window, never in the main
+     * WebView or a general-purpose browser.
      */
     public static List<AllowEntry> connectorEntries() {
         List<AllowEntry> entries = new ArrayList<AllowEntry>();
@@ -181,6 +182,11 @@ public final class ArenaAllowlist {
         entries.add(AllowEntry.connector("www.dropbox.com",
                 paths("/oauth2/authorize", "/oauth2/authorize_error", "/login"),
                 "Dropbox OAuth consent, its error page, and the login screen."));
+        // Exact callback host/path captured in the Pixel 8 Agent Mode diagnostics (2026-12-15).
+        // Keep it connector-window-only; the trailing slash enforces a path boundary and also matches
+        // the callback's exact /oauth/callback route.
+        entries.add(AllowEntry.connector("ah.merge.dev", Collections.singletonList("/oauth/callback/"),
+                "Captured Merge-hosted OAuth return; exact host and slash-bounded callback path only."));
         return Collections.unmodifiableList(entries);
     }
 

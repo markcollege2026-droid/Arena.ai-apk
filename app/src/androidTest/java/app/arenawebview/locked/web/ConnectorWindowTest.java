@@ -233,12 +233,56 @@ public class ConnectorWindowTest {
     }
 
     @Test
+    public void mergeOAuthCallbackStaysInThePromotedAuthWindow() {
+        final RecordingGuardHost host = new RecordingGuardHost(POLICY);
+        final String authorize = "https://accounts.google.com/o/oauth2/v2/auth?client_id=synthetic";
+        final String callback = "https://ah.merge.dev/oauth/callback?code=synthetic&state=synthetic";
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                PopupHarness popup = createPopupHarness(host);
+                PopupRouterClient client = (PopupRouterClient) popup.webView.getWebViewClient();
+                assertFalse(client.shouldOverrideUrlLoading(popup.webView,
+                        FakeWebResourceRequest.navigation(authorize)));
+                assertTrue("the Google step must promote the same popup", client.isSignInWindow());
+
+                assertFalse("the captured Merge callback must remain in the promoted auth window",
+                        client.shouldOverrideUrlLoading(popup.webView,
+                                FakeWebResourceRequest.navigation(callback)));
+                assertEquals(callback, host.lastSignInWindowNavigated);
+                assertNull("the callback must pass the request-layer check",
+                        client.shouldInterceptRequest(popup.webView,
+                                FakeWebResourceRequest.navigation(callback)));
+                assertNull("the callback must not replace the primary Arena page", host.lastLoadedUrl);
+
+                ArenaWebChromeClient authChrome = new ArenaWebChromeClient(popup.context, host);
+                popup.webView.setWebChromeClient(authChrome);
+                authChrome.onCloseWindow(popup.webView);
+                popup.chrome.releasePopup(popup.webView);
+                popup.chrome.destroyPopups();
+                popup.primary.destroy();
+            }
+        });
+
+        assertEquals(1, host.metrics().count(PolicyMetrics.Counter.SIGN_IN_WINDOWS));
+        assertEquals("the captured callback must not be counted as blocked", 0,
+                host.metrics().count(PolicyMetrics.Counter.BLOCKED_POPUPS));
+        assertTrue(host.events().contains("popup closed"));
+    }
+
+    @Test
     public void promotedAuthPopupStillRefusesUnreviewedHostsSchemesAndPaths() {
         final String[][] refused = {
                 {"http://accounts.google.com/signin/v2/identifier", BlockReason.SCHEME_NOT_HTTPS.name()},
                 {"https://accounts.google.com:8443/signin/v2/identifier", BlockReason.PORT_NOT_ALLOWED.name()},
                 {"https://evil.example/oauth/authorize", BlockReason.HOST_NOT_ALLOWED.name()},
                 {"https://api.notion.com/v1/users", BlockReason.PATH_NOT_ALLOWED.name()},
+                {"https://ah.merge.dev/", BlockReason.PATH_NOT_ALLOWED.name()},
+                {"https://ah.merge.dev/oauth/callback-evil", BlockReason.PATH_NOT_ALLOWED.name()},
+                {"https://evil.ah.merge.dev/oauth/callback", BlockReason.HOST_NOT_ALLOWED.name()},
+                {"http://ah.merge.dev/oauth/callback", BlockReason.SCHEME_NOT_HTTPS.name()},
+                {"https://ah.merge.dev:8443/oauth/callback", BlockReason.PORT_NOT_ALLOWED.name()},
                 {"https://calendar.google.com/calendar/u/0/", BlockReason.HOST_NOT_ALLOWED.name()},
                 {"data:text/plain,not-allowed", BlockReason.UNSUPPORTED_SCHEME.name()},
                 {"blob:https://arena.ai/synthetic-id", BlockReason.UNSUPPORTED_SCHEME.name()},
@@ -280,10 +324,16 @@ public class ConnectorWindowTest {
                 assertTrue("the main view must refuse a Dropbox consent page",
                         client.shouldOverrideUrlLoading(view, FakeWebResourceRequest.navigation(
                                 "https://www.dropbox.com/oauth2/authorize?client_id=arena")));
+                assertTrue("the main view must refuse the Merge callback page",
+                        client.shouldOverrideUrlLoading(view, FakeWebResourceRequest.navigation(
+                                "https://ah.merge.dev/oauth/callback?code=synthetic&state=synthetic")));
                 assertNull("the main view must not load any of them", host.lastLoadedUrl);
                 assertNotNull("a refused document must be answered",
                         client.shouldInterceptRequest(view, FakeWebResourceRequest.navigation(
                                 "https://github.com/login/oauth/authorize?client_id=arena")));
+                assertNotNull("the Merge callback is also refused at the request layer in the primary view",
+                        client.shouldInterceptRequest(view, FakeWebResourceRequest.navigation(
+                                "https://ah.merge.dev/oauth/callback?code=synthetic&state=synthetic")));
                 assertNull("backend API traffic is still unrestricted",
                         client.shouldInterceptRequest(view, FakeWebResourceRequest.subresource(
                                 "https://api.github.com/user")));
@@ -292,7 +342,8 @@ public class ConnectorWindowTest {
         for (String url : new String[]{
                 "https://github.com/login/oauth/authorize?client_id=arena",
                 "https://app.notion.com/install-integration?client_id=arena",
-                "https://www.dropbox.com/oauth2/authorize?client_id=arena"}) {
+                "https://www.dropbox.com/oauth2/authorize?client_id=arena",
+                "https://ah.merge.dev/oauth/callback?code=synthetic&state=synthetic"}) {
             assertTrue("main view must report the refusal: " + url,
                     host.events().contains("navigation blocked " + url));
         }

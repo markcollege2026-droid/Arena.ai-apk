@@ -47,7 +47,8 @@ public class AllowlistRegressionTest {
             "api.supabase.com",
             "supabase.com",
             "vercel.com",
-            "www.dropbox.com");
+            "www.dropbox.com",
+            "ah.merge.dev");
 
     @Test
     public void startPageIsArenaAi() {
@@ -128,8 +129,42 @@ public class AllowlistRegressionTest {
                         "api.supabase.com",
                         "supabase.com",
                         "vercel.com",
-                        "www.dropbox.com"),
+                        "www.dropbox.com",
+                        "ah.merge.dev"),
                 ArenaAllowlist.thirdPartyHosts());
+    }
+
+    @Test
+    public void mergeOauthCallbackIsPinnedToItsConnectorPath() {
+        PolicyConfig config = ArenaAllowlist.productionConfig();
+        AllowEntry callback = config.findByHost("ah.merge.dev");
+        assertNotNull("the captured callback host must be an explicit entry", callback);
+        assertEquals(AllowEntry.Role.CONNECTOR, callback.role());
+        assertEquals(Arrays.asList("/oauth/callback/"), callback.pathPrefixes());
+
+        String callbackUrl = "https://ah.merge.dev/oauth/callback?code=synthetic&state=synthetic";
+        assertTrue("the observed callback may load in the promoted OAuth window",
+                config.evaluateNavigation(callbackUrl).isAllowed());
+        assertTrue("the callback must be recognized as a connector hand-off",
+                config.isConnectorNavigation(callbackUrl));
+        assertEquals("the callback must never replace Arena's primary document",
+                BlockReason.CONNECTOR_WINDOW_ONLY,
+                config.evaluatePrimaryDocument(callbackUrl).reason());
+
+        assertFalse("the vendor root is not in the captured callback scope",
+                config.evaluateNavigation("https://ah.merge.dev/").isAllowed());
+        assertFalse("an adjacent path is not implicitly allowed",
+                config.evaluateNavigation("https://ah.merge.dev/oauth/authorize").isAllowed());
+        assertFalse("a look-alike suffix is not part of the callback path",
+                config.evaluateNavigation("https://ah.merge.dev/oauth/callback-evil").isAllowed());
+        assertFalse("encoded delimiters cannot escape the callback path pin",
+                config.evaluateNavigation("https://ah.merge.dev/oauth/callback%2f..%2fadmin").isAllowed());
+        assertFalse("a look-alike subdomain is not allowed",
+                config.evaluateNavigation("https://evil.ah.merge.dev/oauth/callback").isAllowed());
+        assertFalse("cleartext callback transport stays blocked",
+                config.evaluateNavigation("http://ah.merge.dev/oauth/callback").isAllowed());
+        assertFalse("non-default ports stay blocked",
+                config.evaluateNavigation("https://ah.merge.dev:8443/oauth/callback").isAllowed());
     }
 
     @Test

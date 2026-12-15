@@ -411,6 +411,21 @@ public final class PolicyCases {
                 "https://www.dropbox.com/oauth2/authorize_error?error_name=unknown_client_id", true, null);
         doc(cases, "Google connector consent uses the existing account host",
                 "https://accounts.google.com/o/oauth2/v2/auth?client_id=arena.apps.googleusercontent.com", true, null);
+        doc(cases, "captured Merge OAuth callback is allowed only as a connector step",
+                "https://ah.merge.dev/oauth/callback?code=synthetic&state=synthetic", true, null);
+
+        doc(cases, "Merge callback host root is outside the captured route",
+                "https://ah.merge.dev/", false, BlockReason.PATH_NOT_ALLOWED);
+        doc(cases, "Merge callback look-alike suffix stays blocked",
+                "https://ah.merge.dev/oauth/callback-evil", false, BlockReason.PATH_NOT_ALLOWED);
+        doc(cases, "encoded Merge callback path escape stays blocked",
+                "https://ah.merge.dev/oauth/callback%2f..%2fadmin", false, BlockReason.PATH_NOT_ALLOWED);
+        doc(cases, "Merge callback look-alike subdomain stays blocked",
+                "https://evil.ah.merge.dev/oauth/callback", false, BlockReason.HOST_NOT_ALLOWED);
+        doc(cases, "cleartext Merge callback stays blocked",
+                "http://ah.merge.dev/oauth/callback", false, BlockReason.SCHEME_NOT_HTTPS);
+        doc(cases, "non-default Merge callback port stays blocked",
+                "https://ah.merge.dev:8443/oauth/callback", false, BlockReason.PORT_NOT_ALLOWED);
 
         doc(cases, "GitHub login assets may never be a page",
                 "https://github.githubassets.com/assets/abc123.css", false, BlockReason.DOCUMENT_NOT_ALLOWED);

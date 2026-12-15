@@ -18,7 +18,7 @@ public class ConnectorWindowPolicyTest {
     private static final PolicyConfig CONFIG = ArenaAllowlist.productionConfig();
 
     @Test
-    public void providerAuthorizeUrlsAreDocumentsInTheOAuthWindow() {
+    public void connectorOAuthRoutesAreDocumentsInTheOAuthWindow() {
         String[] urls = {
                 "https://github.com/login/oauth/authorize?client_id=arena",
                 "https://github.com/login?client_id=arena",
@@ -28,6 +28,7 @@ public class ConnectorWindowPolicyTest {
                 "https://api.supabase.com/v1/oauth/authorize?client_id=arena",
                 "https://vercel.com/oauth/authorize?client_id=arena",
                 "https://www.dropbox.com/oauth2/authorize?client_id=arena",
+                "https://ah.merge.dev/oauth/callback?code=synthetic&state=synthetic",
         };
         for (String url : urls) {
             assertTrue("window must accept " + url, CONFIG.evaluateNavigation(url).isAllowed());
@@ -48,6 +49,7 @@ public class ConnectorWindowPolicyTest {
                 "https://supabase.com/login",
                 "https://vercel.com/oauth/authorize?client_id=arena",
                 "https://www.dropbox.com/oauth2/authorize?client_id=arena",
+                "https://ah.merge.dev/oauth/callback?code=synthetic&state=synthetic",
         };
         for (String url : urls) {
             PolicyResult main = CONFIG.evaluatePrimaryDocument(url);
