@@ -1,7 +1,7 @@
 # Live site audit
 
-Run: https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/49550036593
-UTC: 2026-12-15 13:24:01
+Run: https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/49570977328
+UTC: 2026-12-15 15:05:42
 
 | Probe | HTTP | Requested | Effective |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ UTC: 2026-12-15 13:24:01
 | docs-agent | 200 | https://help.arena.ai/articles/5432423882-how-to-use-agent-mode | https://help.arena.ai/articles/5432423882-how-to-use-agent-mode |
 | docs-coding | 200 | https://help.arena.ai/articles/1655691990-how-to-use-coding-in-agent-mode | https://help.arena.ai/articles/1655691990-how-to-use-coding-in-agent-mode |
 | docs-account | 200 | https://help.arena.ai/articles/7258407731-arena-how-to-create-an-account | https://help.arena.ai/articles/7258407731-arena-how-to-create-an-account |
-| oauth-google | 200 | https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=example.invalid&redirect_uri=https%3A%2F%2Farena.ai%2F | https://accounts.google.com/signin/oauth/error?authError=Cg9pbnZhbGlkX3JlcXVlc3QSIU1pc3NpbmcgcmVxdWlyZWQgcGFyYW1ldGVyOiBzY29wZRo3aHR0cHM6Ly9kZXZlbG9wZXJzLmdvb2dsZS5jb20vaWRlbnRpdHkvcHJvdG9jb2xzL29hdXRoMiCQAw&flowName=GeneralOAuthFlow&client_id=example.invalid&as=S-1357623365%3A1797340971927280&aes=AYsA2T1t8YatoJsXRk2psKE3xII0 |
+| oauth-google | 200 | https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=example.invalid&redirect_uri=https%3A%2F%2Farena.ai%2F | https://accounts.google.com/signin/oauth/error?authError=Cg9pbnZhbGlkX3JlcXVlc3QSIU1pc3NpbmcgcmVxdWlyZWQgcGFyYW1ldGVyOiBzY29wZRo3aHR0cHM6Ly9kZXZlbG9wZXJzLmdvb2dsZS5jb20vaWRlbnRpdHkvcHJvdG9jb2xzL29hdXRoMiCQAw&flowName=GeneralOAuthFlow&client_id=example.invalid&as=S-1929059094%3A1797347093717497&aes=AYsA2T1t8YatoJsXRk2psKE3xII0 |
 | oauth-github | 200 | https://github.com/login/oauth/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://github.com/login?client_id=example&return_to=%2Flogin%2Foauth%2Fauthorize%3Fclient_id%3Dexample%26redirect_uri%3Dhttps%253A%252F%252Farena.ai%252F%26response_type%3Dcode |
 | oauth-notion | 200 | https://api.notion.com/v1/oauth/authorize?owner=user&response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://app.notion.com/install-integration?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F&owner=user |
 | oauth-linear | 200 | https://linear.app/oauth/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://linear.app/oauth/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F |
@@ -43,7 +43,7 @@ UTC: 2026-12-15 13:24:01
 | oauth-dropbox | 200 | https://www.dropbox.com/oauth2/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://www.dropbox.com/oauth2/authorize_error?client_id=example&error_detail=Invalid+client_id%3A+%22example%22.&error_name=unknown_client_id |
 | link-jobs | 200 | https://jobs.ashbyhq.com/arena | https://jobs.ashbyhq.com/arena |
 | link-discord | 200 | https://discord.com/invite/LMArena | https://discord.com/invite/LMArena |
-| link-youtube | 200 | https://www.youtube.com/watch?v=79sSH0Y8FA4 | https://www.youtube.com/watch?v=79sSH0Y8FA4 |
+| link-youtube | 429 | https://www.youtube.com/watch?v=79sSH0Y8FA4 | https://www.google.com/sorry/index?continue=https://www.youtube.com/watch%3Fv%3D79sSH0Y8FA4&q=EgRkPoueGJeuhdkGIjDY21xzDdlsCSQCDu6sEgCjaLjbdeOvmjRyMWDeDAWk8s2fu1hUm7FpLxAyWpuMArgyAnJSWgFDYLD9r93smt2cJA |
 | link-x | 200 | https://x.com/arena | https://x.com/arena |
 
 ## Script references to OAuth/connector hosts
@@ -112,12 +112,14 @@ dLabel=function(e){let t=p[e.slug];return t||f(e.slug,e.displayName)},n.buildVie
 e,onSettled:n,onError:M},a[5]=e,a[6]=n,a[7]=i):i=a[7],(0,r.f)(i)}function M(e){e instanceof d.r||(0,u.logBrowserError)("Connector account sync failed",e,{connector_flow:"sync_accounts"})}function U(){return q("/api/connectors/sync",F,{method:"POST"})}function H(e){return e.userId}let Q=nu
 eady:b,error:y}=p(t);l[5]!==y||l[6]!==m?(n=()=>{null!=y&&((0,f.logBrowserError)("Merge embedded Link failed to load",y,{connector_link_reject_reason:"script_load_failed",connector_link_error_type:y.type,connector_link_error_message:y.message||null,connector_link_error_filename:y.filename|
 ect({connectors:v.z.array(I)}),A=x.z.object({authUrl:w.z.string().url(),linkToken:w.z.string().min(1)}),L=x.z.object({success:C.z.literal(!0)});class B extends Error{construct
+eneral","general"],["notifications","notifications"],["desktop","desktop"],["keyboard-shortcuts","desktop"],["connectors","connectors"],["offline-models","offlineModels"]]);e.s(["e",0,n,"a",0,l,"i",0,"settings-section","K",0,{general:"general",notifications:"notifications",deskto
 ent){if(M.current=!0,h(u.linkToken),!e){(0,y.W)(u.slug,"exited"),p(u.slug),L().catch(C);return}k(),L().then(e=>{let t=e.connectors.some(e=>e.slug===u.slug&&"connected"===e.authStatus);(0,y.W)(u.slug,t?"connected":"failed")}).catch(()=>(0,y.W)(u.slug,"failed")).finally(()=>p(u.slug))}},d[0]
 er(e=>"connected"===e.authStatus&&!t.has(e.slug)&&!d(e.slug)).sort((e,t)=>o(e.slug).localeCompare(o(t.slug)))}n.GENERIC_CONNECTOR_FALLBACK_ICON="mdi:connection";let p={google_drive:"Drive",google_docs:"Docs",google_calendar:"Calendar",google_slides:"Slides",google_sheets:"Sheets"}},333351
 er(t=>`${(0,r.resolveConnectorExploreCardLabel)(t)} ${(0,i.getConnectorDescription)(t.slug,t.description)}`.toLowerCase().includes(e)),c[3]=y,c[4]=m,c[5]=a}else a=c[5];let x=a;if(0===x.length&&y.length>0&&null!=g){let e;return c[6]
 ex w-full flex-col items-start gap-4 p-4";function k(e){let r,i,a,s,l,c,u,d=(0,n.c)(16),{sessionSurface:h}=e,g=(0,f.r)("connectors.exploreDialog");return d[0]!==g?(r=g("title"),d[0]=g,d[1]=r):r=d[1],d[2]!==r?(i=(0,t.jsx)(o.F,{className:"text-text-primary body-lg w-full overflow-hidden trun
 e}`);return i.data}function z(e){return e.userId}let G=e=>(0,p.P)((0,n.f)({queryKey:[P,"catalog",e],queryFn:()=>q("/api/connectors",T),staleTime:3e5,refetchOnWindowFocus:!0,select:e=>e.connectors}));function D(e){return e.userId}function $(e){return e.userId}function K(){let e,n,i,a=(0,t.c
 f.label||m[31]!==f.unusable||m[32]!==b?(s=f.unusable?(0,t.jsx)("button",{type:"button","aria-label":b("reconnectLabel",{connector:f.label}),disabled:f.isDisconnecting||f.isMintingLink||!f.authVerified,onClick:f.handleReconnect,className:"text-text-tertiary hover:text-text-primary shrink-0
+fflineModels?"offlineModels":null:"notifications"===e?"notifications":"desktop"===e?t.isDesktopApp?"desktop":"general":"connectors"===e&&t.hasConnectors?"connectors":"general"},"R",0,function(){let e=(0,n.f)(),t=(0,a.f)();return!!e&&(!t||"function"==typeof(0,d.$)()?.onOpenSettings)},"W",0,
 focus-visible:pointer-events-auto focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-50 group-hover/connector-row:pointer-events-auto group-hover/connector-row:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100";function T(e){let r,a,
 formFromUserAgent)(navigator.userAgent),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,...U.length>0?{enabledConnectors:U}:{},...e9?{modelId:e9}:{},...tt&&"automatic"!==ti?{harnessId:ti}:{}})})}catch(e){throw c("error"),e}finally{u?.(n)}return c(n.ok?"success":"error"),eo.Q.mile
 gment,{children:[m,h]}),v[19]=m,v[20]=h,v[21]=f):f=v[21],f}e.s(["f",0,function(e){let r,i,s,o=(0,n.c)(10);if(o[0]!==e?({connectorsEnabled:r,...i}=e,o[0]=e,o[1]=r,o[2]=i):(r=o[1],i=o[2]),!r){let e,n,r;if(o[3]!==i){let{sessionSurface:t,...n}=i;e=n,o[3]=i,o[4]=e}else e=o[4];return o[5]===Symb
@@ -145,6 +147,8 @@ on"],["gmail","Gmail"],["linear","Linear"],["google_calendar","Google Calendar"]
 open}function ty(e){let n,a,r,i,o=(0,s.c)(13),{suggestion:l,onSelect:c,disabled:d}=e,u=l.slug;o[0]!==l.slug?(n=(0,ti.getConnectorLabel)(l.slug),o[0]=l.slug,o[1]=n):n=o[1],o[2]!==l.slug||o[3]!==n?(a={slug:u,displayName:n,description:"",authStatus:"disconnected"},o[2]=l.slug,o[3]=n,o[4]=a):
 or(e){super(e),this.name="ConnectorRequestError"}}async function q(e,t,n){let r=await fetch(e,{credentials:"same-origin",...n});if(409===r.status&&(0,d.e)(r))throw new d.r(r.status);if(!r.ok)thro
 or:n},p[13]=e,p[14]=n,p[15]=i):i=p[15];let O=(0,r.f)(i);p[16]!==O||p[17]!==x||p[18]!==y?(o=e=>{y?x("agent-mode-connector-connect"):((0,N.w)(e),O.mutate(e))},p[16]=O,p[17]=x,p[18]=y,p[19]=o):o=p[19];let R=o;return p[20]!==R||p[21]!==O.isPending?(s={connect:R,mutate:R,isPending:O.i
+p:"desktop",connectors:"connectors",offlineModels:"offline-models"},"g",0,a,"j",0,function(e){return e===t.DESKTOP_SETTINGS_PATH||e.startsWith(`${t.DESKTOP_SETTINGS_PATH}/`)},"W",0,function(e){r
+r(e=>"string"==typeof e):[]}])},570031,e=>{"use strict";var t=e.i(664063);let l="/settings/offline-models",n="/settings/connectors",a={general:t.DESKTOP_SETTINGS_PATH,notifications:t.NOTIFICATION_SETTINGS_PATH,desktop:t.DESKTOP_SETTINGS_TAB_PATH,connectors:n,offlineModels:l},o=new Map([["g
 rError)("Connector link token request failed",e,{connector_slug:t,connector_flow:"link_token"}),(0,N.W)(t,"failed"),(0,h.f)(S("connectFailed"))},p[8]=v,p[9]=x,p[10]=S,p[11]=E,p[12]=n):n=p[12],p[13]!==e||p[14]!==n?(i={mutationFn:e,onErr
 rubrics-v4":c(o.z.enum(["control","treatment-1"])),"agentic-rubrics-v5":c(o.z.enum(["control","treatment-1"])),"disable-connectors-russia":c(t.z.boolean())},f=n.z.object(d).parse({});e.s(["Q",0,f,"p",0,d,"k",0,function(e){return null!=e&&"control"!==e}],861544)},109485,11518,e=>{"use stric
 sConnecting,c=f.isMintingLink,d=f.handleConnect;return m[3]===Symbol.for("react.memo_cache_sentinel")?(n=(0,y.c)("group/connector-row text-start disabled:cursor-not-allowed disabled:opacity-50",N),m[3]=n):n=m[3],m[4]!==h.slug?(r=(0,t.jsx)(A.E,{slug:h.slug,size:A.r,className:"shrink-0"}),m
@@ -214,6 +218,7 @@ scripts discovered: 60, fetched: 60
 "/nextjs-api/"
 "/nextjs-api/auto-modality"
 "/nextjs-api/autoeval/release-banner"
+"/nextjs-api/model-catalog"
 "/nextjs-api/resend-verification"
 "/nextjs-api/reset-password/change"
 "/nextjs-api/reset-password/confirm"
@@ -226,4 +231,5 @@ scripts discovered: 60, fetched: 60
 "/nextjs-api/sign-up/recaptcha"
 "/nextjs-api/stream/create-chat"
 "/nextjs-api/stream/create-evaluation"
+"/settings/connectors"
 ```
