@@ -1,7 +1,7 @@
 # Live site audit
 
-Run: https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/49579328691
-UTC: 2026-12-15 15:43:39
+Run: https://github.com/markcollege2026-droid/Arena.ai-apk/actions/runs/49593436034
+UTC: 2026-12-15 16:46:50
 
 | Probe | HTTP | Requested | Effective |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ UTC: 2026-12-15 15:43:39
 | docs-agent | 200 | https://help.arena.ai/articles/5432423882-how-to-use-agent-mode | https://help.arena.ai/articles/5432423882-how-to-use-agent-mode |
 | docs-coding | 200 | https://help.arena.ai/articles/1655691990-how-to-use-coding-in-agent-mode | https://help.arena.ai/articles/1655691990-how-to-use-coding-in-agent-mode |
 | docs-account | 200 | https://help.arena.ai/articles/7258407731-arena-how-to-create-an-account | https://help.arena.ai/articles/7258407731-arena-how-to-create-an-account |
-| oauth-google | 200 | https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=example.invalid&redirect_uri=https%3A%2F%2Farena.ai%2F | https://accounts.google.com/signin/oauth/error?authError=Cg9pbnZhbGlkX3JlcXVlc3QSIU1pc3NpbmcgcmVxdWlyZWQgcGFyYW1ldGVyOiBzY29wZRo3aHR0cHM6Ly9kZXZlbG9wZXJzLmdvb2dsZS5jb20vaWRlbnRpdHkvcHJvdG9jb2xzL29hdXRoMiCQAw&flowName=GeneralOAuthFlow&client_id=example.invalid&as=S-1088391398%3A1797349344583247&aes=AYsA2T1t8YatoJsXRk2psKE3xII0 |
+| oauth-google | 200 | https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=example.invalid&redirect_uri=https%3A%2F%2Farena.ai%2F | https://accounts.google.com/signin/oauth/error?authError=Cg9pbnZhbGlkX3JlcXVlc3QSIU1pc3NpbmcgcmVxdWlyZWQgcGFyYW1ldGVyOiBzY29wZRo3aHR0cHM6Ly9kZXZlbG9wZXJzLmdvb2dsZS5jb20vaWRlbnRpdHkvcHJvdG9jb2xzL29hdXRoMiCQAw&flowName=GeneralOAuthFlow&client_id=example.invalid&as=S2047241809%3A1797353161780298&aes=AYsA2T1t8YatoJsXRk2psKE3xII0 |
 | oauth-github | 200 | https://github.com/login/oauth/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://github.com/login?client_id=example&return_to=%2Flogin%2Foauth%2Fauthorize%3Fclient_id%3Dexample%26redirect_uri%3Dhttps%253A%252F%252Farena.ai%252F%26response_type%3Dcode |
 | oauth-notion | 200 | https://api.notion.com/v1/oauth/authorize?owner=user&response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://app.notion.com/install-integration?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F&owner=user |
 | oauth-linear | 200 | https://linear.app/oauth/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F | https://linear.app/oauth/authorize?response_type=code&client_id=example&redirect_uri=https%3A%2F%2Farena.ai%2F |
@@ -98,6 +98,7 @@ LOG:e.i(123164).NEXTJS_URLS.blog,DISCORD:"https://discord.gg/arena-ai",X_PLATFOR
 Please report this to https://github.com/markedjs/marked.`,e){let e="<p>An error occurred:</p><pre>"+dl(n.message+"",!0)+"</pre>";return t?Promise.resolve(e):e}if(t)return Promise.reject(n);throw n}}}
 Provider");return e}])},505280,e=>{"use strict";var t=e.i(696057);e.s(["W",0,function(e,n){t.analytics.capture({action:"connector_connect_completed",params:{slug:e,outcome:n}})},"w",0,function(e){t.analytics.capture({action:"connector_connect_started",params:{slug:e}})},"x",0,function(e){
 STATUS.CONNECTED,{connect:v,isPending:w}=(0,d.$)(),y=(0,u.o)(g),A=(0,u.o)(b),N=(0,u.o)(f),k=!x&&null!=_.data,I=(0,c.r)("connectors");return m[0]!==N||m[1]!==v||m[2]!==x||m[3]!==y||m[4]!==w||m[5]!==A||m[6]!==I?(e=x?(0,t.jsxs)("div",{className:"flex w-full items-center gap-2 px-3 py-2",child
+["language_changed","translation_report_opened","survey sent"]),v=new Set(["chat_input_started","composer_mode_select","connector_prompt_clicked","edit_image_attach_result","edit_video_attach_result","homepage_cta_click","homepage_section_click","homepage_section_view","model_selected","m
 [13]=o,d[14]=l):l=d[14],l}function C(){let e,r,a,i,o,l=(0,n.c)(13),{isCodingSession:d}=(0,v.F)(),u=(0,M.f)(),p=(0,c.r)("connectors.github");return l[0]!==p?(e=p("togglePanel"),l[0]=p,l[1]=e):e=l[1],l[2]!==p?(r=p("togglePanel"),l[2]=p,l[3]=r):r=l[3],l[4]!==d||l[5]!==r?(a=(0,t.jsx)(w.H,{labe
 [2]!==u||c[3]!==d?(t=u===d?p:(0,a.d)(d),c[1]=p,c[2]=u,c[3]=d,c[4]=t):t=c[4];let i=t;c[5]!==i?(r=i.slice(0,n.MAX_ENABLED_CONNECTORS_PER_TURN),c[5]=i,c[6]=r):r=c[6],l=r}return l}],708846);var l=e.i(239961),c=e.i(820388);let d={agentic_chat_submit:3e4,chat_submit:15e3,review_feedback:15e3},u=
 ]!==B||h[11]!==b||h[12]!==U||h[13]!==T||h[14]!==P||h[15]!==H||h[16]!==X?(o=x?(0,t.jsxs)("div",{className:(0,y.c)("group/connector-row",N,H,b&&"cursor-not-allowed"),children:[(0,t.jsx)(A.E,{slug:r.FEATURED_CODING_GITHUB_SLUG,size:A.r,className:"shrink-0"}),(0,t.jsx)("span",{className:"text
@@ -112,14 +113,13 @@ dLabel=function(e){let t=p[e.slug];return t||f(e.slug,e.displayName)},n.buildVie
 e,onSettled:n,onError:M},a[5]=e,a[6]=n,a[7]=i):i=a[7],(0,r.f)(i)}function M(e){e instanceof d.r||(0,u.logBrowserError)("Connector account sync failed",e,{connector_flow:"sync_accounts"})}function U(){return q("/api/connectors/sync",F,{method:"POST"})}function H(e){return e.userId}let Q=nu
 eady:b,error:y}=p(t);l[5]!==y||l[6]!==m?(n=()=>{null!=y&&((0,f.logBrowserError)("Merge embedded Link failed to load",y,{connector_link_reject_reason:"script_load_failed",connector_link_error_type:y.type,connector_link_error_message:y.message||null,connector_link_error_filename:y.filename|
 ect({connectors:v.z.array(I)}),A=x.z.object({authUrl:w.z.string().url(),linkToken:w.z.string().min(1)}),L=x.z.object({success:C.z.literal(!0)});class B extends Error{construct
-eneral","general"],["notifications","notifications"],["desktop","desktop"],["keyboard-shortcuts","desktop"],["connectors","connectors"],["offline-models","offlineModels"]]);e.s(["e",0,n,"a",0,l,"i",0,"settings-section","K",0,{general:"general",notifications:"notifications",deskto
 ent){if(M.current=!0,h(u.linkToken),!e){(0,y.W)(u.slug,"exited"),p(u.slug),L().catch(C);return}k(),L().then(e=>{let t=e.connectors.some(e=>e.slug===u.slug&&"connected"===e.authStatus);(0,y.W)(u.slug,t?"connected":"failed")}).catch(()=>(0,y.W)(u.slug,"failed")).finally(()=>p(u.slug))}},d[0]
 er(e=>"connected"===e.authStatus&&!t.has(e.slug)&&!d(e.slug)).sort((e,t)=>o(e.slug).localeCompare(o(t.slug)))}n.GENERIC_CONNECTOR_FALLBACK_ICON="mdi:connection";let p={google_drive:"Drive",google_docs:"Docs",google_calendar:"Calendar",google_slides:"Slides",google_sheets:"Sheets"}},333351
 er(t=>`${(0,r.resolveConnectorExploreCardLabel)(t)} ${(0,i.getConnectorDescription)(t.slug,t.description)}`.toLowerCase().includes(e)),c[3]=y,c[4]=m,c[5]=a}else a=c[5];let x=a;if(0===x.length&&y.length>0&&null!=g){let e;return c[6]
+every(e=>n.utm[e]===f[e])&&n.clicks.join(",")===m.join(",")))return null;let v=null!=y&&(y===c.hostname.toLowerCase()||"accounts.google.com"===y||s.some(e=>y===e||y.endsWith(`.${e}`))),I=v&&g?.search.includes("__cf_chl_")===!0;if(v)if(I&&_)l="challenge_obscured";else{if(null!=n)return null;l=I?"cha
 ex w-full flex-col items-start gap-4 p-4";function k(e){let r,i,a,s,l,c,u,d=(0,n.c)(16),{sessionSurface:h}=e,g=(0,f.r)("connectors.exploreDialog");return d[0]!==g?(r=g("title"),d[0]=g,d[1]=r):r=d[1],d[2]!==r?(i=(0,t.jsx)(o.F,{className:"text-text-primary body-lg w-full overflow-hidden trun
 e}`);return i.data}function z(e){return e.userId}let G=e=>(0,p.P)((0,n.f)({queryKey:[P,"catalog",e],queryFn:()=>q("/api/connectors",T),staleTime:3e5,refetchOnWindowFocus:!0,select:e=>e.connectors}));function D(e){return e.userId}function $(e){return e.userId}function K(){let e,n,i,a=(0,t.c
 f.label||m[31]!==f.unusable||m[32]!==b?(s=f.unusable?(0,t.jsx)("button",{type:"button","aria-label":b("reconnectLabel",{connector:f.label}),disabled:f.isDisconnecting||f.isMintingLink||!f.authVerified,onClick:f.handleReconnect,className:"text-text-tertiary hover:text-text-primary shrink-0
-fflineModels?"offlineModels":null:"notifications"===e?"notifications":"desktop"===e?t.isDesktopApp?"desktop":"general":"connectors"===e&&t.hasConnectors?"connectors":"general"},"R",0,function(){let e=(0,n.f)(),t=(0,a.f)();return!!e&&(!t||"function"==typeof(0,d.$)()?.onOpenSettings)},"W",0,
 focus-visible:pointer-events-auto focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-50 group-hover/connector-row:pointer-events-auto group-hover/connector-row:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100";function T(e){let r,a,
 formFromUserAgent)(navigator.userAgent),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,...U.length>0?{enabledConnectors:U}:{},...e9?{modelId:e9}:{},...tt&&"automatic"!==ti?{harnessId:ti}:{}})})}catch(e){throw c("error"),e}finally{u?.(n)}return c(n.ok?"success":"error"),eo.Q.mile
 gment,{children:[m,h]}),v[19]=m,v[20]=h,v[21]=f):f=v[21],f}e.s(["f",0,function(e){let r,i,s,o=(0,n.c)(10);if(o[0]!==e?({connectorsEnabled:r,...i}=e,o[0]=e,o[1]=r,o[2]=i):(r=o[1],i=o[2]),!r){let e,n,r;if(o[3]!==i){let{sessionSurface:t,...n}=i;e=n,o[3]=i,o[4]=e}else e=o[4];return o[5]===Symb
@@ -147,8 +147,6 @@ on"],["gmail","Gmail"],["linear","Linear"],["google_calendar","Google Calendar"]
 open}function ty(e){let n,a,r,i,o=(0,s.c)(13),{suggestion:l,onSelect:c,disabled:d}=e,u=l.slug;o[0]!==l.slug?(n=(0,ti.getConnectorLabel)(l.slug),o[0]=l.slug,o[1]=n):n=o[1],o[2]!==l.slug||o[3]!==n?(a={slug:u,displayName:n,description:"",authStatus:"disconnected"},o[2]=l.slug,o[3]=n,o[4]=a):
 or(e){super(e),this.name="ConnectorRequestError"}}async function q(e,t,n){let r=await fetch(e,{credentials:"same-origin",...n});if(409===r.status&&(0,d.e)(r))throw new d.r(r.status);if(!r.ok)thro
 or:n},p[13]=e,p[14]=n,p[15]=i):i=p[15];let O=(0,r.f)(i);p[16]!==O||p[17]!==x||p[18]!==y?(o=e=>{y?x("agent-mode-connector-connect"):((0,N.w)(e),O.mutate(e))},p[16]=O,p[17]=x,p[18]=y,p[19]=o):o=p[19];let R=o;return p[20]!==R||p[21]!==O.isPending?(s={connect:R,mutate:R,isPending:O.i
-p:"desktop",connectors:"connectors",offlineModels:"offline-models"},"g",0,a,"j",0,function(e){return e===t.DESKTOP_SETTINGS_PATH||e.startsWith(`${t.DESKTOP_SETTINGS_PATH}/`)},"W",0,function(e){r
-r(e=>"string"==typeof e):[]}])},570031,e=>{"use strict";var t=e.i(664063);let l="/settings/offline-models",n="/settings/connectors",a={general:t.DESKTOP_SETTINGS_PATH,notifications:t.NOTIFICATION_SETTINGS_PATH,desktop:t.DESKTOP_SETTINGS_TAB_PATH,connectors:n,offlineModels:l},o=new Map([["g
 rError)("Connector link token request failed",e,{connector_slug:t,connector_flow:"link_token"}),(0,N.W)(t,"failed"),(0,h.f)(S("connectFailed"))},p[8]=v,p[9]=x,p[10]=S,p[11]=E,p[12]=n):n=p[12],p[13]!==e||p[14]!==n?(i={mutationFn:e,onErr
 rubrics-v4":c(o.z.enum(["control","treatment-1"])),"agentic-rubrics-v5":c(o.z.enum(["control","treatment-1"])),"disable-connectors-russia":c(t.z.boolean())},f=n.z.object(d).parse({});e.s(["Q",0,f,"p",0,d,"k",0,function(e){return null!=e&&"control"!==e}],861544)},109485,11518,e=>{"use stric
 sConnecting,c=f.isMintingLink,d=f.handleConnect;return m[3]===Symbol.for("react.memo_cache_sentinel")?(n=(0,y.c)("group/connector-row text-start disabled:cursor-not-allowed disabled:opacity-50",N),m[3]=n):n=m[3],m[4]!==h.slug?(r=(0,t.jsx)(A.E,{slug:h.slug,size:A.r,className:"shrink-0"}),m
@@ -205,6 +203,7 @@ scripts discovered: 60, fetched: 60
 "/api/product_tours/?token="
 "/api/surveys/?token="
 "/api/web_experiments/?token="
+"/auth/"
 "/images/cta/arena-api.webp"
 "/leaderboard/agent/work/visual-arts-design"
 "/leaderboard/code/webdev/reference-based-design"
@@ -218,7 +217,6 @@ scripts discovered: 60, fetched: 60
 "/nextjs-api/"
 "/nextjs-api/auto-modality"
 "/nextjs-api/autoeval/release-banner"
-"/nextjs-api/model-catalog"
 "/nextjs-api/resend-verification"
 "/nextjs-api/reset-password/change"
 "/nextjs-api/reset-password/confirm"
@@ -231,5 +229,4 @@ scripts discovered: 60, fetched: 60
 "/nextjs-api/sign-up/recaptcha"
 "/nextjs-api/stream/create-chat"
 "/nextjs-api/stream/create-evaluation"
-"/settings/connectors"
 ```
