@@ -135,10 +135,12 @@ cd Arena.ai-apk
 
 Outputs:
 
-* `app/build/outputs/apk/debug/app-debug.apk`
-* `app/build/outputs/apk/release/app-release.apk`
+* `app/build/outputs/apk/debug/app-debug.apk` - debuggable, for testing only.
+* `app/build/outputs/apk/release/app-release.apk` - non-debug build variant.
 
-Install over USB with `adb install -r app/build/outputs/apk/release/app-release.apk`.
+Install over USB with `adb install -r app/build/outputs/apk/release/app-release.apk`. In CI, the debug
+APK is kept in its own `arena-webview-debug-apk` artifact (90-day retention) and is not attached to
+GitHub Releases.
 
 ### Signing
 
@@ -147,7 +149,9 @@ The release build is signed with the demo keystore committed at `keystore/arena-
 sideloading and for CI verification, and it is not a production signing key.** See
 [keystore/README.md](keystore/README.md) for the keytool recipe, and set `SIGNING_KEYSTORE_PATH`,
 `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`, `SIGNING_STORE_TYPE` (or the
-`SIGNING_KEYSTORE_BASE64` secret in CI) to sign with your own key.
+`SIGNING_KEYSTORE_BASE64` secret in CI) to sign with your own key. The CI release workflow fails closed
+for stable `v*` tags without a configured private signing key. An explicit `v*-demo` tag forces the
+public demo key and creates a clearly marked test/sideload prerelease instead.
 
 ### Continuous integration
 
@@ -156,10 +160,10 @@ sideloading and for CI verification, and it is not a production signing key.** S
 | Job | What it does |
 | --- | --- |
 | `unit-tests` | Verifies the Gradle wrapper jar against a pinned SHA-256, then runs the JVM suite (including a seeded 120,000-evaluation URL fuzz, the egress proxy on real loopback sockets and the connector policy pins) |
-| `build-apk` | Builds debug + release APKs, runs `aapt2 dump badging` assertions, writes `APK-SHA256SUMS.txt` |
+| `build-apk` | Builds and verifies both variants; publishes the debuggable APK only as a separate `arena-webview-debug-apk` artifact (90 days) and the release APK in its own artifact with its checksum/badging |
 | `instrumented-tests` | Boots an API 34 emulator and runs `connectedDebugAndroidTest` (the live-site smoke test is skipped if the runner has no network path to arena.ai) |
 | `responsive-tests` | Boots three API 34 emulators at 720x1280, 1280x720 and 800x1280 and measures full document + sidebar scrollability with `ResponsiveScrollTest`; failures are reported as check annotations and the probe/logcat/Gradle output is uploaded |
-| `release` | On a `v*` tag: publishes a GitHub Release with both APKs, checksums, badging output and release notes |
+| `release` | On a `v*` tag: attaches only the non-debug release APK, release-only checksum, badging and release notes. `v*-demo` tags force demo signing and make a prerelease; stable tags require a private key. |
 
 ### Live-site drift monitoring and response
 
@@ -196,8 +200,10 @@ For future drift reports:
 
 A routine site audit **does not publish an Android release**. It publishes its report/artifact. To ship
 an app change, update the app version and release notes, get a green Android CI run, then push a `v*`
-tag; the `release` job builds and attaches the APKs. This keeps daily site changes from creating noisy
-or unreviewed app releases.
+tag. Stable tags require a private signing key; a `v*-demo` tag instead forces the public demo key and
+creates a test/sideload prerelease. The GitHub Release receives only the non-debug APK and its
+release-specific checksum; the debuggable APK stays in its separately named Actions artifact. This
+keeps daily site changes from creating noisy or unreviewed app releases.
 
 ---
 
