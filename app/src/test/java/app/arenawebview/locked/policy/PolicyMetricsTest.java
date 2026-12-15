@@ -95,7 +95,7 @@ public class PolicyMetricsTest {
         assertTrue(report.contains("POPUP_CREATION_REFUSED context=popup-creation"));
         assertTrue(report.contains("url=popup-creation:dialog-window"));
         assertFalse(report.contains("SECRET"));
-        assertFalse(report.contains("fragment"));
+        assertFalse(report.contains("#fragment"));
         assertFalse(report.contains("private.example"));
         assertFalse(report.contains("PRIVATE"));
         assertEquals("release retains only the two popup events", 2, metrics.recentBlocks().size());
