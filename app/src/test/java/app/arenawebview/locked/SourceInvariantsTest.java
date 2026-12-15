@@ -402,6 +402,29 @@ public class SourceInvariantsTest {
                 code("app/arenawebview/locked/policy/BlockReason.java").contains("CONNECTOR_WINDOW_ONLY"));
     }
 
+    @Test
+    public void popupRequestGuardAllowsOnlyPromotedAuthPagesAndCleanupReleasesTheOriginalOwner() throws Exception {
+        String client = code("app/arenawebview/locked/web/ArenaWebViewClient.java");
+        String router = code("app/arenawebview/locked/web/PopupRouterClient.java");
+        String chrome = code("app/arenawebview/locked/web/ArenaWebChromeClient.java");
+        String main = code("app/arenawebview/locked/MainActivity.java");
+
+        assertTrue("the primary request guard must use a separate overridable main-frame policy",
+                client.contains("evaluateMainFrameRequest(view, url)"));
+        assertTrue("the primary view must keep the stricter document default",
+                client.contains("return host.policy().evaluatePrimaryDocument(url)"));
+        assertTrue("the popup request guard must require completed promotion",
+                router.contains("promotedToSignInWindow\n                ? sitePage || signInStep || connectorStep"));
+        assertTrue("only a new unpromoted popup may load about:blank",
+                router.contains("!promotedToSignInWindow && isInertPopupLocation(url)"));
+        assertTrue("a popup request refusal must close the popup, not show a primary-page overlay",
+                router.contains("protected void onMainFrameRequestBlocked"));
+        assertTrue("the Chrome owner must expose a non-callback release for its tracked popup",
+                chrome.contains("public void releasePopup(WebView popup)"));
+        assertTrue("closing the auth window must release the popup from its allocating Chrome client",
+                main.contains("chromeClient.releasePopup(popup)"));
+    }
+
     /**
      * The three questions must stay three questions.
      *

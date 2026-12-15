@@ -24,10 +24,10 @@ import app.arenawebview.locked.policy.PolicyMetrics;
  *
  * <p>Two rules drive every decision here:</p>
  * <ol>
- *   <li>Nothing may create a second visible surface. {@code window.open()}/{@code target="_blank"} is
- *       served by a hidden WebView whose URL is re-validated and then (if allowed) loaded in the single
- *       visible WebView - so the user never leaves the app's one WebView and a pop-up can never
- *       escape it.</li>
+ *   <li>Nothing may create an unapproved visible surface. {@code window.open()}/{@code target="_blank"}
+ *       is served by a hidden WebView whose URL is re-validated and then (if allowed) loaded in the
+ *       single visible WebView. Only a verified sign-in/connector hand-off may be shown in the one
+ *       in-app auth window.</li>
  *   <li>Nothing may hand work to another Android app. The file picker is refused (it would launch
  *       DocumentsUI), camera/microphone and geolocation prompts are refused until a build opts in
  *       (see README).</li>
@@ -57,9 +57,9 @@ public class ArenaWebChromeClient extends WebChromeClient {
     //
     // Two kinds of window come out of onCreateWindow:
     //   * an ordinary window.open()/target=_blank, whose client re-routes the URL into the single
-    //     visible WebView and destroys the window (nothing new can appear), and
-    //   * a sign-in hand-off to Google's account host, which is shown as an in-app window instead -
-    //     the OAuth pop-up flow needs its window to stay alive for window.opener/postMessage.
+    //     visible WebView and destroys the window, and
+    //   * a Google sign-in or exact-pinned connector OAuth hand-off, which is shown in the in-app auth
+    //     window so window.opener/postMessage (or the connector's callback channel) remains available.
     // The window starts hidden in both cases; only the sign-in case is ever attached to a view
     // hierarchy, and only by the activity (PopupRouterClient asks the host to show it).
     // ---------------------------------------------------------------------------------------------
@@ -91,13 +91,13 @@ public class ArenaWebChromeClient extends WebChromeClient {
         final WebView popup = new WebView(context);
         WebViewHardening.applyHardenedSettings(popup.getSettings());
         WebViewHardening.applyCookiePolicy(context, popup);
-        livePopups.add(popup);
+        synchronized (livePopups) {
+            livePopups.add(popup);
+        }
         popup.setWebViewClient(new PopupRouterClient(host, popup, new Runnable() {
             @Override
             public void run() {
-                synchronized (livePopups) {
-                    livePopups.remove(popup);
-                }
+                releasePopup(popup);
                 host.onPopupClosed(popup);
             }
         }));
@@ -124,10 +124,8 @@ public class ArenaWebChromeClient extends WebChromeClient {
         if (window == null) {
             return;
         }
-        synchronized (livePopups) {
-            livePopups.remove(window);
-        }
-        // The host tears down any in-app sign-in window that was showing this WebView (Google's page
+        releasePopup(window);
+        // The host tears down any in-app sign-in window that was showing this WebView (the provider's page
         // calls window.close() when the hand-off is done), then the WebView itself is destroyed.
         host.onPopupClosed(window);
         try {
@@ -135,6 +133,16 @@ public class ArenaWebChromeClient extends WebChromeClient {
             window.destroy();
         } catch (Throwable ignored) {
             // ignore: the window must simply be gone
+        }
+    }
+
+    /** Remove a popup from this client's live-window budget without invoking host callbacks. */
+    public void releasePopup(WebView popup) {
+        if (popup == null) {
+            return;
+        }
+        synchronized (livePopups) {
+            livePopups.remove(popup);
         }
     }
 

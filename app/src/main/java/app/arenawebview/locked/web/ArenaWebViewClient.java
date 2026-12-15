@@ -412,13 +412,18 @@ public class ArenaWebViewClient extends WebViewClient {
         boolean mainFrame = request.isForMainFrame();
         boolean subdocument = !mainFrame && isSubdocumentRequest(request);
         boolean redirect = isRedirect(request);
+        // A new window's about:blank is only a hidden bootstrap document. The popup subclass opts into
+        // that one narrow case; every actual main-frame request is checked again at the network layer.
+        if (mainFrame && allowInertMainFrameRequest(view, url)) {
+            return null;
+        }
         // The network layer sees every hop of every load, so it must ask the right question for each: a
         // main-frame request *is* the page (an asset host, a blob or a data URL must be refused here even
         // if an earlier hook were ever skipped); an embedded frame (Sec-Fetch-Dest: iframe/frame/embed)
         // must pass the embedded-document rules; sub-resources inside an approved page use evaluateRequest.
         PolicyResult result;
         if (mainFrame) {
-            result = host.policy().evaluatePrimaryDocument(url);
+            result = evaluateMainFrameRequest(view, url);
         } else if (subdocument) {
             result = host.policy().evaluateSubdocument(url);
         } else {
@@ -442,14 +447,7 @@ public class ArenaWebViewClient extends WebViewClient {
         recordBlock(result, url, mainFrame, redirect, context);
         logRefusal(result, url, context);
         if (mainFrame) {
-            // shouldInterceptRequest runs on a background thread; hop to the UI thread before the host
-            // touches any view.
-            postToUi(view, new Runnable() {
-                @Override
-                public void run() {
-                    host.onPageLoadBlocked(blockedUrl, blockedResult);
-                }
-            });
+            onMainFrameRequestBlocked(view, blockedUrl, blockedResult);
         }
         return BlockedResponses.create(result);
     }
@@ -689,6 +687,35 @@ public class ArenaWebViewClient extends WebViewClient {
     /** Accessor for subclasses (the hidden-popup router). */
     protected GuardHost host() {
         return host;
+    }
+
+    /** Main-frame request policy; the primary client defaults to the stricter primary-document rule. */
+    protected PolicyResult evaluateMainFrameRequest(WebView view, String url) {
+        return host.policy().evaluatePrimaryDocument(url);
+    }
+
+    /** Only popup clients may admit an inert bootstrap document such as a new window's about:blank. */
+    protected boolean allowInertMainFrameRequest(WebView view, String url) {
+        return false;
+    }
+
+    /**
+     * A blocked main-frame request must not make the activity show a primary-page error for a popup.
+     * Popup subclasses may instead close their own window on the UI thread.
+     */
+    protected void onMainFrameRequestBlocked(final WebView view, final String url,
+                                             final PolicyResult result) {
+        if (!host.isPrimaryWebView(view)) {
+            return;
+        }
+        // shouldInterceptRequest runs on a background thread; hop to the UI thread before the host
+        // touches any view.
+        postToUi(view, new Runnable() {
+            @Override
+            public void run() {
+                host.onPageLoadBlocked(url, result);
+            }
+        });
     }
 
     protected void recordBlock(PolicyResult result, String url, boolean mainFrame, boolean redirect,

@@ -6,6 +6,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
 import android.webkit.WebView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -13,6 +17,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.lang.reflect.Constructor;
 
 import app.arenawebview.locked.policy.ArenaAllowlist;
 import app.arenawebview.locked.policy.BlockReason;
@@ -113,6 +119,151 @@ public class ConnectorWindowTest {
     }
 
     @Test
+    public void notionPopupLifecyclePassesTransportConsentAndCallbackRequests() {
+        final RecordingGuardHost host = new RecordingGuardHost(POLICY);
+        final boolean[] aliveBeforeClose = new boolean[1];
+        final String authorize = "https://api.notion.com/v1/oauth/authorize?client_id=synthetic";
+        final String consent = "https://app.notion.com/install-integration?client_id=synthetic";
+        final String callback = "https://arena.ai/?code=synthetic&state=synthetic";
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                PopupHarness popup = createPopupHarness(host);
+                assertNull("the WebViewTransport popup must stay hidden until promoted", popup.webView.getParent());
+                assertTrue(popup.webView.getWebViewClient() instanceof PopupRouterClient);
+                PopupRouterClient client = (PopupRouterClient) popup.webView.getWebViewClient();
+
+                assertFalse("Notion authorize must promote the existing popup",
+                        client.shouldOverrideUrlLoading(popup.webView,
+                                FakeWebResourceRequest.navigation(authorize)));
+                assertTrue(client.isSignInWindow());
+                assertEquals(authorize, host.lastSignInWindowUrl);
+                assertNull("the promoted Notion authorize request must pass the popup-aware request guard",
+                        client.shouldInterceptRequest(popup.webView,
+                                FakeWebResourceRequest.navigation(authorize)));
+
+                assertFalse("the audited Notion consent redirect must stay in the same window",
+                        client.shouldOverrideUrlLoading(popup.webView,
+                                FakeWebResourceRequest.redirect(consent)));
+                assertNull("the Notion consent request must pass the popup-aware request guard",
+                        client.shouldInterceptRequest(popup.webView,
+                                FakeWebResourceRequest.navigation(consent)));
+
+                assertFalse("the Arena OAuth return hop must stay in the same window",
+                        client.shouldOverrideUrlLoading(popup.webView,
+                                FakeWebResourceRequest.navigation(callback)));
+                assertNull("the Arena return request must pass the popup-aware request guard",
+                        client.shouldInterceptRequest(popup.webView,
+                                FakeWebResourceRequest.navigation(callback)));
+                assertEquals(callback, host.lastSignInWindowNavigated);
+                assertNull("the connector must never be routed into the primary WebView", host.lastLoadedUrl);
+                aliveBeforeClose[0] = popup.webView.getSettings() != null;
+
+                // Production uses a separate Chrome client for window.close(); the activity then releases
+                // the popup from the original client's live-window budget before destroying it.
+                ArenaWebChromeClient authChrome = new ArenaWebChromeClient(popup.context, host);
+                popup.webView.setWebChromeClient(authChrome);
+                authChrome.onCloseWindow(popup.webView);
+                popup.chrome.releasePopup(popup.webView);
+                popup.chrome.destroyPopups();
+                popup.primary.destroy();
+            }
+        });
+
+        assertEquals(1, host.metrics().count(PolicyMetrics.Counter.SIGN_IN_WINDOWS));
+        assertEquals(0, host.metrics().count(PolicyMetrics.Counter.BLOCKED_POPUPS));
+        assertTrue("the OAuth WebView must remain alive through the callback", aliveBeforeClose[0]);
+        assertTrue("window.close must reach cleanup", host.events().contains("popup closed"));
+    }
+
+    @Test
+    public void googleCalendarPopupLoadsBlankThenGoogleAccountAndReturnsInPlace() {
+        final RecordingGuardHost host = new RecordingGuardHost(POLICY);
+        final boolean[] aliveBeforeClose = new boolean[1];
+        final String account = "https://accounts.google.com/o/oauth2/v2/auth?client_id=synthetic";
+        final String callback = "https://arena.ai/?code=synthetic&state=synthetic";
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                PopupHarness popup = createPopupHarness(host);
+                PopupRouterClient client = (PopupRouterClient) popup.webView.getWebViewClient();
+
+                assertFalse("Google's named OAuth popup starts at about:blank",
+                        client.shouldOverrideUrlLoading(popup.webView,
+                                FakeWebResourceRequest.navigation("about:blank")));
+                assertNull("the hidden about:blank bootstrap is not sent to the network",
+                        client.shouldInterceptRequest(popup.webView,
+                                FakeWebResourceRequest.navigation("about:blank")));
+                assertEquals(0, host.metrics().count(PolicyMetrics.Counter.SIGN_IN_WINDOWS));
+
+                assertFalse("the Google Calendar OAuth URL must promote this same popup",
+                        client.shouldOverrideUrlLoading(popup.webView,
+                                FakeWebResourceRequest.navigation(account)));
+                assertTrue(client.isSignInWindow());
+                assertEquals(account, host.lastSignInWindowUrl);
+                assertNull("Google account navigation must pass without widening the primary-page policy",
+                        client.shouldInterceptRequest(popup.webView,
+                                FakeWebResourceRequest.navigation(account)));
+
+                assertFalse("the OAuth return remains in the auth window",
+                        client.shouldOverrideUrlLoading(popup.webView,
+                                FakeWebResourceRequest.navigation(callback)));
+                assertNull("the return request must pass the same popup guard",
+                        client.shouldInterceptRequest(popup.webView,
+                                FakeWebResourceRequest.navigation(callback)));
+                assertEquals(callback, host.lastSignInWindowNavigated);
+                assertNull("Google Calendar auth must not replace the Arena page", host.lastLoadedUrl);
+                aliveBeforeClose[0] = popup.webView.getSettings() != null;
+
+                ArenaWebChromeClient authChrome = new ArenaWebChromeClient(popup.context, host);
+                popup.webView.setWebChromeClient(authChrome);
+                authChrome.onCloseWindow(popup.webView);
+                popup.chrome.releasePopup(popup.webView);
+                popup.chrome.destroyPopups();
+                popup.primary.destroy();
+            }
+        });
+
+        assertEquals(1, host.metrics().count(PolicyMetrics.Counter.SIGN_IN_WINDOWS));
+        assertEquals(0, host.metrics().count(PolicyMetrics.Counter.BLOCKED_POPUPS));
+        assertTrue(aliveBeforeClose[0]);
+        assertTrue(host.events().contains("popup closed"));
+    }
+
+    @Test
+    public void promotedAuthPopupStillRefusesUnreviewedHostsSchemesAndPaths() {
+        final String[][] refused = {
+                {"http://accounts.google.com/signin/v2/identifier", BlockReason.SCHEME_NOT_HTTPS.name()},
+                {"https://accounts.google.com:8443/signin/v2/identifier", BlockReason.PORT_NOT_ALLOWED.name()},
+                {"https://evil.example/oauth/authorize", BlockReason.HOST_NOT_ALLOWED.name()},
+                {"https://api.notion.com/v1/users", BlockReason.PATH_NOT_ALLOWED.name()},
+                {"https://calendar.google.com/calendar/u/0/", BlockReason.HOST_NOT_ALLOWED.name()},
+                {"data:text/plain,not-allowed", BlockReason.UNSUPPORTED_SCHEME.name()},
+                {"blob:https://arena.ai/synthetic-id", BlockReason.UNSUPPORTED_SCHEME.name()},
+        };
+        for (final String[] testCase : refused) {
+            final RecordingGuardHost host = new RecordingGuardHost(POLICY);
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    WebView popup = new WebView(InstrumentationRegistry.getInstrumentation().getTargetContext());
+                    PopupRouterClient client = new PopupRouterClient(host, popup, null);
+                    assertFalse(client.shouldOverrideUrlLoading(popup, FakeWebResourceRequest.navigation(
+                            "https://accounts.google.com/o/oauth2/v2/auth?client_id=synthetic")));
+                    assertTrue("unreviewed navigation must close the popup: " + testCase[0],
+                            client.shouldOverrideUrlLoading(popup,
+                                    FakeWebResourceRequest.navigation(testCase[0])));
+                }
+            });
+            assertEquals(testCase[0], host.lastPopupBlocked);
+            assertEquals(testCase[1], host.metrics().recentBlocks().get(0).reason().name());
+            assertNull("a forbidden provider URL must never be routed to the primary view", host.lastLoadedUrl);
+        }
+    }
+
+    @Test
     public void mainWebViewNeverAcceptsConnectorLoginPages() {
         final RecordingGuardHost host = new RecordingGuardHost(POLICY);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
@@ -167,5 +318,44 @@ public class ConnectorWindowTest {
         });
         assertEquals("https://github.com/settings/tokens", host.lastPopupBlocked);
         assertNull(host.lastLoadedUrl);
+    }
+
+    private static PopupHarness createPopupHarness(RecordingGuardHost host) {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        WebView primary = new WebView(context);
+        ArenaWebChromeClient chrome = new ArenaWebChromeClient(context, host);
+        WebView.WebViewTransport transport;
+        try {
+            Constructor<WebView.WebViewTransport> constructor =
+                    WebView.WebViewTransport.class.getDeclaredConstructor(WebView.class);
+            constructor.setAccessible(true);
+            transport = constructor.newInstance(primary);
+        } catch (Throwable t) {
+            org.junit.Assume.assumeNoException("WebViewTransport is not constructible on this SDK", t);
+            throw new AssertionError("assumption should stop the test", t);
+        }
+
+        Message result = new Handler(Looper.getMainLooper()).obtainMessage();
+        result.obj = transport;
+        assertTrue("onCreateWindow must hand Chromium a guarded popup",
+                chrome.onCreateWindow(primary, false, true, result));
+        WebView popup = transport.getWebView();
+        assertNotNull("WebViewTransport must receive the new WebView", popup);
+        assertNull("the new WebView must remain hidden until promoted", popup.getParent());
+        return new PopupHarness(context, primary, chrome, popup);
+    }
+
+    private static final class PopupHarness {
+        final Context context;
+        final WebView primary;
+        final ArenaWebChromeClient chrome;
+        final WebView webView;
+
+        PopupHarness(Context context, WebView primary, ArenaWebChromeClient chrome, WebView webView) {
+            this.context = context;
+            this.primary = primary;
+            this.chrome = chrome;
+            this.webView = webView;
+        }
     }
 }

@@ -138,7 +138,7 @@ public class MainActivity extends Activity implements GuardHost {
     private ValueCallback<Uri[]> pendingFilePathCallback;
 
     /**
-     * The in-app window a sign-in hand-off is shown in (Google's account pages). Null-hosted most of the
+     * The in-app window a sign-in or connector OAuth hand-off is shown in. Null-hosted most of the
      * time; created once with the view hierarchy. {@link #signInWindowWebView} is the pop-up WebView
      * currently living inside it.
      */
@@ -1098,6 +1098,11 @@ public class MainActivity extends Activity implements GuardHost {
         WebView popup = signInWindowWebView;
         boolean wasOpen = popup != null || (authWindow != null && authWindow.isWindowVisible());
         signInWindowWebView = null;
+        // This WebView was allocated by the primary Chrome client. Its separate in-window Chrome client
+        // handles window.close(), so explicitly release the original owner's live-popup slot as well.
+        if (chromeClient != null) {
+            chromeClient.releasePopup(popup);
+        }
         ArenaWebChromeClient chrome = signInWindowChromeClient;
         signInWindowChromeClient = null;
         if (chrome != null) {

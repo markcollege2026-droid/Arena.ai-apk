@@ -5,6 +5,7 @@ import android.os.Looper;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 
+import app.arenawebview.locked.policy.BlockReason;
 import app.arenawebview.locked.policy.PolicyMetrics;
 import app.arenawebview.locked.policy.PolicyResult;
 
@@ -17,17 +18,17 @@ import app.arenawebview.locked.policy.PolicyResult;
  *   <li><b>Ordinary allowed target</b> (a page on arena.ai, say {@code target="_blank"} on a
  *       leaderboard link): the URL is handed to the single visible WebView and the extra window is
  *       destroyed, exactly as before. Nothing new can ever appear on screen.</li>
- *   <li><b>Sign-in hand-off</b> (Google's account host): the window is <em>kept</em> and handed to the
- *       host, which shows it as an in-app sign-in window. This is the one case where a second WebView
- *       stays alive, because the OAuth pop-up flow is not a navigation - Google's page returns the
- *       result to the opening page through {@code window.opener}/postMessage, which only works if the
- *       window it opened still exists. It stays inside this app, under the same policy and the same
- *       request interception (this class extends {@link ArenaWebViewClient}).</li>
+ *   <li><b>Sign-in hand-off</b> (Google's account host or a reviewed connector OAuth page): the window is
+ *       <em>kept</em> and shown in the in-app auth window. The OAuth flow may return its result through
+ *       {@code window.opener}/postMessage or the site's callback channel, so the same browsing context
+ *       must survive. It stays inside the app under the exact host/path policy and the same request
+ *       interception (this class extends {@link ArenaWebViewClient}).</li>
  *   <li><b>Anything else</b>: refused, counted and reported; the window is destroyed.</li>
  * </ol>
  *
- * <p>The sign-in window is fenced in: it may display Google's sign-in pages and Arena.ai pages - the two
- * halves of the hand-off - and nothing else. Every other allowed URL (a first-party page that is not part
+ * <p>The sign-in window is fenced in: it may display Google's sign-in pages, exact-pinned connector OAuth
+ * pages and Arena.ai return pages - the allowed halves of the hand-off - and nothing else. Every other
+ * allowed URL (a first-party page that is not part
  * of a sign-in, an asset host, anything the policy allows but that is not a step of this flow) is treated
  * as an ordinary pop-up target: it is handed to the single visible WebView and this window is destroyed,
  * so a sign-in window can never be steered into becoming a general-purpose browser.</p>
@@ -44,8 +45,9 @@ public final class PopupRouterClient extends ArenaWebViewClient {
     private final Runnable onClosed;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private volatile boolean closed;
-    private boolean promotedToSignInWindow;
-    private boolean stagingCandidate;
+    // Navigation callbacks are on the UI thread; shouldInterceptRequest may run on Chromium's IO thread.
+    private volatile boolean promotedToSignInWindow;
+    private volatile boolean stagingCandidate;
     private String stagedUrl;
 
     /**
@@ -76,6 +78,49 @@ public final class PopupRouterClient extends ArenaWebViewClient {
         this.onClosed = onClosed;
     }
 
+    /**
+     * A connector window is intentionally not the primary document. Reuse the same exact URL policy,
+     * but permit the request only after navigation routing has promoted this WebView into the in-app
+     * sign-in window. This is the second guard after shouldOverrideUrlLoading, not an allowlist bypass.
+     */
+    @Override
+    protected PolicyResult evaluateMainFrameRequest(WebView view, String url) {
+        GuardHost host = host();
+        PolicyResult result = host.policy().evaluateNavigation(url);
+        if (!result.isAllowed()) {
+            return result;
+        }
+
+        boolean signInStep = host.policy().isSignInNavigation(url);
+        boolean connectorStep = host.policy().isConnectorNavigation(url);
+        boolean sitePage = host.policy().isProductNavigation(url);
+        boolean allowed = promotedToSignInWindow
+                ? sitePage || signInStep || connectorStep
+                : stagingCandidate && sitePage && host.policy().isHandoffStagingNavigation(url);
+        if (allowed) {
+            return result;
+        }
+        return PolicyResult.block(BlockReason.DOCUMENT_NOT_ALLOWED, result.canonicalHost(), url,
+                "popup main-frame request was not promoted to an approved authentication window");
+    }
+
+    /** A newly created hidden window may load about:blank before its first verified hand-off URL. */
+    @Override
+    protected boolean allowInertMainFrameRequest(WebView view, String url) {
+        return !promotedToSignInWindow && isInertPopupLocation(url);
+    }
+
+    /** A request-layer refusal in a popup closes that popup; it must never cover the primary page. */
+    @Override
+    protected void onMainFrameRequestBlocked(WebView view, String url, PolicyResult result) {
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                finish();
+            }
+        });
+    }
+
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         if (request == null || request.getUrl() == null) {
@@ -100,9 +145,9 @@ public final class PopupRouterClient extends ArenaWebViewClient {
             finish();
             return true;
         }
-        if (isInertPopupLocation(url)) {
-            // window.open() with no URL, or a script writing into a blank popup: keep the window alive
-            // so a subsequent real navigation can still be routed, but never display anything.
+        if (!promotedToSignInWindow && isInertPopupLocation(url)) {
+            // window.open() with no URL starts at about:blank. Keep this initial document hidden so a
+            // subsequent verified authentication URL can be routed; other schemes remain forbidden.
             return false;
         }
         // The same policy question as the main client, with one difference: this window may display a
@@ -198,12 +243,9 @@ public final class PopupRouterClient extends ArenaWebViewClient {
         finish();
     }
 
-    /** about:blank, data: and blob: are the inert bootstrap locations of a brand new window. */
+    /** The only non-network document allowed as a hidden popup bootstrap is about:blank. */
     private static boolean isInertPopupLocation(String url) {
-        String lower = url.toLowerCase(java.util.Locale.ROOT);
-        return lower.equals("about:blank")
-                || lower.startsWith("data:")
-                || lower.startsWith("blob:");
+        return url != null && "about:blank".equalsIgnoreCase(url);
     }
 
     /** True once this window was promoted to a visible in-app sign-in window. */
