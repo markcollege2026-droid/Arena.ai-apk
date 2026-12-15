@@ -14,6 +14,11 @@ before the run is allowed to fail - real test failures are never retried. Full i
 before/after test results and the deliberately-untouched
 items: [docs/TURNSTILE_PERF_REPORT.md](TURNSTILE_PERF_REPORT.md).
 
+The 2026-12-15 Pixel 8 diagnostics also captured the Merge-hosted OAuth return at
+`https://ah.merge.dev/oauth/callback`. The policy permits only that exact host/path in the in-app
+connector window; sibling paths, subdomains, cleartext/non-443 transport, and the primary WebView remain
+blocked. The host is pinned with subdomains disabled in Android's network security configuration.
+
 ---
 
 # Release notes - Arena WebView (Locked) 1.4.3

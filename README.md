@@ -56,8 +56,10 @@ layouts and a verified-fast Turnstile path:**
   `app.notion.com/install-integration`, `www.notion.so/login` + `/logout`, `linear.app/oauth/authorize`
   + `/login`, `api.supabase.com/v1/oauth/authorize`, `supabase.com/login`,
   `vercel.com/oauth/authorize` + `/login`, `www.dropbox.com/oauth2/authorize` +
-  `/oauth2/authorize_error` + `/login`. Google's existing `accounts.google.com` sign-in entry covers
-  the Workspace/Google connector hand-off. These pages may be shown **only** in the one in-app OAuth
+  `/oauth2/authorize_error` + `/login`. Pixel 8 diagnostics also captured the Merge return at
+  `ah.merge.dev/oauth/callback`; that exact host and exact path are permitted only in the in-app
+  connector OAuth window. Google's existing `accounts.google.com` sign-in entry covers the
+  Workspace/Google connector hand-off. These pages may be shown **only** in the one in-app OAuth
   window; the main WebView refuses them with `CONNECTOR_WINDOW_ONLY`. The pop-up WebView now survives
   the provider login/consent page, Arena's staging/callback hop and the next provider step, so
   `window.opener`/`postMessage` can complete the flow. A first-party staging URL in a blank pop-up is
@@ -158,6 +160,44 @@ sideloading and for CI verification, and it is not a production signing key.** S
 | `instrumented-tests` | Boots an API 34 emulator and runs `connectedDebugAndroidTest` (the live-site smoke test is skipped if the runner has no network path to arena.ai) |
 | `responsive-tests` | Boots three API 34 emulators at 720x1280, 1280x720 and 800x1280 and measures full document + sidebar scrollability with `ResponsiveScrollTest`; failures are reported as check annotations and the probe/logcat/Gradle output is uploaded |
 | `release` | On a `v*` tag: publishes a GitHub Release with both APKs, checksums, badging output and release notes |
+
+### Live-site drift monitoring and response
+
+`.github/workflows/site-audit.yml` runs daily at **06:17 UTC** on the repository's default branch, and
+also runs on pushes to `main`/`arena/**`, pull requests, or a manual dispatch. The scheduled trigger
+runs only on the default branch. To repeat an audit manually, use **Actions → Live site audit → Run
+workflow** and choose the branch, or run:
+
+```bash
+gh workflow run site-audit.yml --ref <branch>
+```
+
+Each run uploads a `site-audit` artifact containing probe bodies/errors and fetched script evidence
+for 90 days. It also writes a compact snapshot to
+[`docs/evidence/site-audit/site-audit.md`](docs/evidence/site-audit/site-audit.md) and commits the
+derived report/script-hit summaries back to the run's branch (pull-request runs do not commit). The
+audit is evidence, **not** an automatic allowlist change: a `200` response, a JavaScript host mention,
+or a link from the site does not by itself justify allowing that host as a page.
+
+For future drift reports:
+
+1. Compare requested/effective URLs, status changes, and the connector/callback references with the
+   previous report. Treat `403`, `429`, and `522` as signals to investigate (they can be access controls,
+   rate limits, or outages), not proof that an allowlist entry is needed.
+2. For a newly blocked popup, capture the device diagnostics showing its exact destination and the
+   user action that opened it; verify the flow against Arena's live documentation or the actual redirect
+   chain. Keep new entries exact-host and exact-path, connector-window-only where appropriate, and add
+   tests that the primary WebView and nearby unapproved destinations remain blocked. Never add wildcard
+   subdomains or allow a whole provider domain to silence a refusal.
+3. Run Android CI, including its synthetic Notion/Google Calendar connector and forbidden-navigation
+   coverage, then retest the affected flow on a device. Synthetic tests verify routing/policy, not a
+   real account's provider consent screen; only after the appropriate checks should a policy change be
+   included in an app release.
+
+A routine site audit **does not publish an Android release**. It publishes its report/artifact. To ship
+an app change, update the app version and release notes, get a green Android CI run, then push a `v*`
+tag; the `release` job builds and attaches the APKs. This keeps daily site changes from creating noisy
+or unreviewed app releases.
 
 ---
 
