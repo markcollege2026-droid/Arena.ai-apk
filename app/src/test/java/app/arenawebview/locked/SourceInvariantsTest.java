@@ -226,12 +226,20 @@ public class SourceInvariantsTest {
     }
 
     @Test
-    public void blockedUrlDetailsAreCapturedAndLoggedOnlyInDebugBuilds() throws Exception {
+    public void generalBlockedUrlsStayDebugOnlyButPopupTraceIsAvailableOnTheDiagnosticsGesture() throws Exception {
         String main = code("app/arenawebview/locked/MainActivity.java");
         assertTrue("the app must configure URL capture from the build type",
                 main.contains("metrics.setBlockedUrlDiagnosticsEnabled(BuildConfig.DEBUG)"));
-        assertTrue("the copyable report must hide blocked URLs outside debug builds",
+        assertTrue("the copyable report must select the build-appropriate diagnostic detail level",
                 main.contains("metrics.snapshot(BuildConfig.DEBUG)"));
+        String metrics = code("app/arenawebview/locked/policy/PolicyMetrics.java");
+        assertTrue("release builds may retain only popup-context events",
+                metrics.contains("!blockedUrlDiagnosticsEnabled && !isPopupDiagnosticContext(context)"));
+        assertTrue("release reports must label popup-only, query-stripped details",
+                metrics.contains("popup-only details; query and fragment removed"));
+        assertTrue("popup creation failures must carry a diagnostic reason",
+                code("app/arenawebview/locked/web/ArenaWebChromeClient.java")
+                        .contains("recordPopupCreationRefusal(metrics, \"dialog-window\")"));
         int diagnosticsStart = main.indexOf("private void runPageDiagnostics()");
         int diagnosticsEnd = main.indexOf("private void copyReportToClipboard(", diagnosticsStart);
         assertTrue("the existing page-diagnostics copy path must include policy events",

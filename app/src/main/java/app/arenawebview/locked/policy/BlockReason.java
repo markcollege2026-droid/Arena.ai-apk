@@ -86,6 +86,9 @@ public enum BlockReason {
     /** A capability (file chooser / media capture / geolocation / download) was refused. */
     CAPABILITY_DISABLED("that browser capability is disabled in this wrapper", Category.CAPABILITY),
 
+    /** Chromium requested a pop-up, but the creation-level window policy refused it. */
+    POPUP_CREATION_REFUSED("that pop-up window could not be created safely", Category.CAPABILITY),
+
     /** An attempt to hand control to another Android app (startActivity) was refused. */
     EXTERNAL_INTENT_BLOCKED("opening another app is not allowed", Category.ESCAPE);
 

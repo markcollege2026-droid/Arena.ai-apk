@@ -436,9 +436,13 @@ public class ArenaWebViewClient extends WebViewClient {
         }
         final String blockedUrl = url;
         final PolicyResult blockedResult = result;
+        boolean popupRequest = this instanceof PopupRouterClient;
         PolicyMetrics.BlockContext context = mainFrame
-                ? (redirect ? PolicyMetrics.BlockContext.MAIN_FRAME_REQUEST_REDIRECT
-                        : PolicyMetrics.BlockContext.MAIN_FRAME_REQUEST)
+                ? (popupRequest
+                        ? (redirect ? PolicyMetrics.BlockContext.POPUP_MAIN_FRAME_REQUEST_REDIRECT
+                                : PolicyMetrics.BlockContext.POPUP_MAIN_FRAME_REQUEST)
+                        : (redirect ? PolicyMetrics.BlockContext.MAIN_FRAME_REQUEST_REDIRECT
+                                : PolicyMetrics.BlockContext.MAIN_FRAME_REQUEST))
                 : (subdocument
                         ? (redirect ? PolicyMetrics.BlockContext.SUBDOCUMENT_REQUEST_REDIRECT
                                 : PolicyMetrics.BlockContext.SUBDOCUMENT_REQUEST)

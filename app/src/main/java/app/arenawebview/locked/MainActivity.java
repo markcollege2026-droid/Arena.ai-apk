@@ -476,9 +476,10 @@ public class MainActivity extends Activity implements GuardHost {
 
     /**
      * Gathers the app/device facts and policy diagnostics, then the geometry the page itself sees.
-     * Blocked URL details are included only in debug builds. The dump runs in the page that is on
-     * screen right now - including a half-open dialog - and lands in the clipboard, ready to paste
-     * into a report.
+     * Debug builds include all query/fragment-stripped block details; release builds include only the
+     * bounded popup trace so this deliberate gesture can diagnose failed in-app authorization windows.
+     * The dump runs in the page that is on screen right now - including a half-open dialog - and lands in
+     * the clipboard, ready to paste into a report.
      */
     private void runPageDiagnostics() {
         String header = "arena-webview-locked page diagnostics\n"

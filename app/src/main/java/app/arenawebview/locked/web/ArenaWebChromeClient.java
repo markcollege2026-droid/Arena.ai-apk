@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import app.arenawebview.locked.BuildConfig;
+import app.arenawebview.locked.policy.BlockReason;
 import app.arenawebview.locked.policy.PolicyMetrics;
 
 /**
@@ -70,18 +71,21 @@ public class ArenaWebChromeClient extends WebChromeClient {
         if (isDialog) {
             // Dialog-style windows (share sheets etc.) are refused outright.
             metrics.increment(PolicyMetrics.Counter.BLOCKED_POPUPS);
+            recordPopupCreationRefusal(metrics, "dialog-window");
             host.onPopupBlocked("dialog", null);
             host.onMessage("Pop-up blocked");
             return false;
         }
         if (resultMsg == null || !(resultMsg.obj instanceof WebView.WebViewTransport)) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_POPUPS);
+            recordPopupCreationRefusal(metrics, "missing-webview-transport");
             host.onPopupBlocked("no-transport", null);
             return false;
         }
         pruneDeadPopups();
         if (livePopups.size() >= MAX_LIVE_POPUPS) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_POPUPS);
+            recordPopupCreationRefusal(metrics, "live-window-limit");
             host.onPopupBlocked("too-many-windows", null);
             host.onMessage("Pop-up blocked (too many open windows)");
             return false;
@@ -109,9 +113,7 @@ public class ArenaWebChromeClient extends WebChromeClient {
             resultMsg.sendToTarget();
         } catch (RuntimeException e) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_POPUPS);
-            metrics.recordBlock(app.arenawebview.locked.policy.BlockReason.CAPABILITY_DISABLED,
-                    "", "window.open without a usable transport message",
-                    PolicyMetrics.BlockContext.POPUP_CREATION);
+            recordPopupCreationRefusal(metrics, "unusable-transport-message");
             host.onPopupBlocked("unusable-transport", null);
             onCloseWindow(popup);
             return false;
@@ -134,6 +136,11 @@ public class ArenaWebChromeClient extends WebChromeClient {
         } catch (Throwable ignored) {
             // ignore: the window must simply be gone
         }
+    }
+
+    private static void recordPopupCreationRefusal(PolicyMetrics metrics, String detail) {
+        metrics.recordBlock(BlockReason.POPUP_CREATION_REFUSED, "", "popup-creation:" + detail,
+                PolicyMetrics.BlockContext.POPUP_CREATION);
     }
 
     /** Remove a popup from this client's live-window budget without invoking host callbacks. */

@@ -22,6 +22,7 @@ import org.junit.runner.RunWith;
 import java.lang.reflect.Constructor;
 
 import app.arenawebview.locked.policy.ArenaAllowlist;
+import app.arenawebview.locked.policy.BlockReason;
 import app.arenawebview.locked.policy.PolicyConfig;
 import app.arenawebview.locked.policy.PolicyMetrics;
 
@@ -386,10 +387,19 @@ public class PopupBlockingTest {
                 ArenaWebChromeClient chrome = new ArenaWebChromeClient(
                         InstrumentationRegistry.getInstrumentation().getTargetContext(), host);
                 handled[0] = chrome.onCreateWindow(null, true, true, Message.obtain());
+                assertFalse(handled[0]);
+                assertFalse("missing transport must be refused before creating a WebView",
+                        chrome.onCreateWindow(null, false, true, Message.obtain()));
             }
         });
         assertFalse(handled[0]);
-        assertEquals(1, host.metrics().count(PolicyMetrics.Counter.BLOCKED_POPUPS));
+        assertEquals(2, host.metrics().count(PolicyMetrics.Counter.BLOCKED_POPUPS));
+        assertEquals(BlockReason.POPUP_CREATION_REFUSED, host.metrics().recentBlocks().get(0).reason());
+        assertEquals(PolicyMetrics.BlockContext.POPUP_CREATION,
+                host.metrics().recentBlocks().get(0).context());
+        assertTrue(host.metrics().recentBlocks().get(0).url().contains("missing-webview-transport"));
+        assertEquals(BlockReason.POPUP_CREATION_REFUSED, host.metrics().recentBlocks().get(1).reason());
+        assertTrue(host.metrics().recentBlocks().get(1).url().contains("dialog-window"));
     }
 
     /**

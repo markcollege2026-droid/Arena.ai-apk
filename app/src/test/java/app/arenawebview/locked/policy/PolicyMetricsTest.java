@@ -76,6 +76,32 @@ public class PolicyMetricsTest {
     }
 
     @Test
+    public void releasePageDiagnosticsRetainOnlySanitizedPopupRefusals() {
+        PolicyMetrics metrics = new PolicyMetrics();
+        metrics.setBlockedUrlDiagnosticsEnabled(false);
+        metrics.recordBlock(BlockReason.HOST_NOT_ALLOWED, "evil.example",
+                "https://evil.example/oauth/authorize?client_id=SECRET&state=SECRET#fragment",
+                PolicyMetrics.BlockContext.POPUP_MAIN_FRAME_NAVIGATION);
+        metrics.recordBlock(BlockReason.POPUP_CREATION_REFUSED, "", "popup-creation:dialog-window",
+                PolicyMetrics.BlockContext.POPUP_CREATION);
+        metrics.recordBlock(BlockReason.HOST_NOT_ALLOWED, "private.example",
+                "https://private.example/profile?token=PRIVATE",
+                PolicyMetrics.BlockContext.MAIN_FRAME_NAVIGATION);
+
+        String report = metrics.snapshot(false);
+        assertTrue(report.contains("popup-only details; query and fragment removed"));
+        assertTrue(report.contains("HOST_NOT_ALLOWED context=popup-main-frame-navigation host=evil.example"));
+        assertTrue(report.contains("url=https://evil.example/oauth/authorize"));
+        assertTrue(report.contains("POPUP_CREATION_REFUSED context=popup-creation"));
+        assertTrue(report.contains("url=popup-creation:dialog-window"));
+        assertFalse(report.contains("SECRET"));
+        assertFalse(report.contains("fragment"));
+        assertFalse(report.contains("private.example"));
+        assertFalse(report.contains("PRIVATE"));
+        assertEquals("release retains only the two popup events", 2, metrics.recentBlocks().size());
+    }
+
+    @Test
     public void disablingBlockedUrlDiagnosticsDoesNotStopCountersOrRetainUrls() {
         PolicyMetrics metrics = new PolicyMetrics();
         metrics.setBlockedUrlDiagnosticsEnabled(false);

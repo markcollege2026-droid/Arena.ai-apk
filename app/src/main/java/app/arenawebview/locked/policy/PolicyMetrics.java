@@ -13,8 +13,9 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>This exists so that the security behaviour of the app is observable on a device: the app can show
  * a copy-to-clipboard report, logcat shows the counters, and the instrumented tests assert on them.
- * Blocked URL details are retained only in debug builds, only in memory, and have query strings and
- * fragments removed before storage; release builds retain the counters but no blocked URL details.</p>
+ * In debug builds, a bounded in-memory ring retains query/fragment-stripped blocked destinations. In
+ * release builds, the same ring retains only popup-related refusals so the user-requested page-diagnostics
+ * gesture can identify a failed in-app authorization window; all other blocked URLs remain unrecorded.</p>
  *
  * <p>Pure Java; unit tested by {@code PolicyMetricsTest}.</p>
  */
@@ -91,6 +92,8 @@ public final class PolicyMetrics {
         POPUP_SUBFRAME_NAVIGATION("popup-subframe-navigation"),
         POPUP_MAIN_FRAME_REDIRECT("popup-main-frame-redirect"),
         POPUP_SUBFRAME_REDIRECT("popup-subframe-redirect"),
+        POPUP_MAIN_FRAME_REQUEST("popup-main-frame-request"),
+        POPUP_MAIN_FRAME_REQUEST_REDIRECT("popup-main-frame-request-redirect"),
         SERVICE_WORKER_REQUEST("service-worker-request"),
         EGRESS_TUNNEL("egress-tunnel"),
         RELOAD_VERIFICATION("reload-verification"),
@@ -119,7 +122,7 @@ public final class PolicyMetrics {
         }
     }
 
-    /** One refused destination, kept for the in-app report in debug builds only. */
+    /** One refused destination; release builds retain only popup-context events for on-demand diagnostics. */
     public static final class BlockEvent {
         private final BlockReason reason;
         private final BlockContext context;
@@ -211,7 +214,9 @@ public final class PolicyMetrics {
     public void recordBlock(BlockReason reason, String host, String rawUrl, BlockContext context) {
         synchronized (recentBlocks) {
             sequence++;
-            if (!blockedUrlDiagnosticsEnabled) {
+            // Release builds retain only the bounded popup trace. The page-diagnostics gesture is an
+            // explicit local request; every stored URL is stripped of its query and fragment first.
+            if (!blockedUrlDiagnosticsEnabled && !isPopupDiagnosticContext(context)) {
                 return;
             }
             String diagnosticHost = host == null || host.isEmpty() ? hostFromUrl(rawUrl) : host;
@@ -224,8 +229,9 @@ public final class PolicyMetrics {
     }
 
     /**
-     * Enable or disable retaining refused URLs for diagnostics. Production builds disable this before
-     * installing the WebView guards; counters continue to work but no blocked URL is kept in memory.
+     * Enable or disable retaining general refused URLs for diagnostics. Release builds still retain
+     * query/fragment-stripped popup events only, so an explicit page-diagnostics report can explain a
+     * failed popup without keeping unrelated navigation or resource URLs.
      */
     public void setBlockedUrlDiagnosticsEnabled(boolean enabled) {
         synchronized (recentBlocks) {
@@ -266,7 +272,7 @@ public final class PolicyMetrics {
         return snapshot(blockedUrlDiagnosticsEnabled);
     }
 
-    /** Human readable report; callers may also explicitly omit blocked URLs. */
+    /** Human readable report; release reports expose only the bounded popup trace. */
     public String snapshot(boolean includeBlockedUrls) {
         StringBuilder sb = new StringBuilder();
         sb.append("Arena WebView (locked) - policy diagnostics\n");
@@ -274,19 +280,49 @@ public final class PolicyMetrics {
             sb.append(String.format(Locale.US, "%-28s %d%n", counter.name(), count(counter)));
         }
         sb.append("recent blocked destinations (newest first):\n");
-        if (!includeBlockedUrls || !blockedUrlDiagnosticsEnabled) {
-            sb.append("  (blocked URL details disabled outside debug builds)\n");
+        List<BlockEvent> events = recentBlocks();
+        if (includeBlockedUrls && blockedUrlDiagnosticsEnabled) {
+            if (events.isEmpty()) {
+                sb.append("  (none)\n");
+            } else {
+                for (BlockEvent event : events) {
+                    sb.append("  ").append(event.describe()).append('\n');
+                }
+            }
             return sb.toString();
         }
-        List<BlockEvent> events = recentBlocks();
-        if (events.isEmpty()) {
-            sb.append("  (none)\n");
-        } else {
-            for (BlockEvent event : events) {
-                sb.append("  ").append(event.describe()).append('\n');
+
+        sb.append("  (non-popup blocked URL details disabled outside debug builds)\n");
+        sb.append("  popup-only details; query and fragment removed:\n");
+        boolean foundPopupBlock = false;
+        for (BlockEvent event : events) {
+            if (isPopupDiagnosticContext(event.context())) {
+                sb.append("    ").append(event.describe()).append('\n');
+                foundPopupBlock = true;
             }
         }
+        if (!foundPopupBlock) {
+            sb.append("    (none)\n");
+        }
         return sb.toString();
+    }
+
+    private static boolean isPopupDiagnosticContext(BlockContext context) {
+        if (context == null) {
+            return false;
+        }
+        switch (context) {
+            case POPUP_MAIN_FRAME_NAVIGATION:
+            case POPUP_SUBFRAME_NAVIGATION:
+            case POPUP_MAIN_FRAME_REDIRECT:
+            case POPUP_SUBFRAME_REDIRECT:
+            case POPUP_MAIN_FRAME_REQUEST:
+            case POPUP_MAIN_FRAME_REQUEST_REDIRECT:
+            case POPUP_CREATION:
+                return true;
+            default:
+                return false;
+        }
     }
 
     /**
