@@ -1,4 +1,3 @@
-"/api/"
 "/api/bug-reports"
 "/api/bug-reports/desktop"
 "/api/coding-agent/sessions"
@@ -26,7 +25,6 @@
 "/leaderboard/image/text-to-image/commercial-design"
 "/leaderboard/text-to-image/commercial-design"
 "/nextjs-api"
-"/nextjs-api/"
 "/nextjs-api/auto-modality"
 "/nextjs-api/autoeval/release-banner"
 "/nextjs-api/resend-verification"
