@@ -5,6 +5,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
@@ -16,7 +19,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+
 import app.arenawebview.locked.policy.PolicyMetrics;
+import app.arenawebview.locked.web.ArenaWebChromeClient;
+import app.arenawebview.locked.web.FakeWebResourceRequest;
+import app.arenawebview.locked.web.PopupRouterClient;
 
 /**
  * The in-app sign-in window.
@@ -148,5 +157,73 @@ public class AuthWindowTest {
                 assertEquals(View.GONE, activity.findViewById(R.id.auth_window).getVisibility());
             });
         }
+    }
+
+    @Test
+    public void closingAuthPopupsReleasesThePrimaryChromeClientWindowSlots() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                ArenaWebChromeClient primaryChrome = primaryChrome(activity);
+                WebView primary = activity.findViewById(R.id.arena_webview);
+                for (int i = 0; i < 5; i++) {
+                    WebView popup = createPopup(primary, primaryChrome);
+                    PopupRouterClient client = (PopupRouterClient) popup.getWebViewClient();
+                    assertFalse(client.shouldOverrideUrlLoading(popup,
+                            FakeWebResourceRequest.navigation(
+                                    "https://accounts.google.com/o/oauth2/v2/auth?client_id=synthetic")));
+                    assertEquals(View.VISIBLE, activity.findViewById(R.id.auth_window).getVisibility());
+
+                    if ((i & 1) == 0) {
+                        // The provider's window.close() is delivered to the auth window's Chrome client.
+                        ArenaWebChromeClient authChrome = authChrome(activity);
+                        authChrome.onCloseWindow(popup);
+                    } else {
+                        Button close = activity.findViewById(R.id.auth_window_close);
+                        assertTrue(close.performClick());
+                    }
+                    assertEquals("closing must hide and detach the auth window", View.GONE,
+                            activity.findViewById(R.id.auth_window).getVisibility());
+                    assertEquals(0, ((ViewGroup) activity.findViewById(R.id.auth_window_content)).getChildCount());
+                }
+            });
+        }
+    }
+
+    private static ArenaWebChromeClient primaryChrome(MainActivity activity) {
+        return readChromeClient(activity, "chromeClient");
+    }
+
+    private static ArenaWebChromeClient authChrome(MainActivity activity) {
+        return readChromeClient(activity, "signInWindowChromeClient");
+    }
+
+    private static ArenaWebChromeClient readChromeClient(MainActivity activity, String fieldName) {
+        try {
+            Field field = MainActivity.class.getDeclaredField(fieldName);
+            field.setAccessible(true);
+            return (ArenaWebChromeClient) field.get(activity);
+        } catch (Throwable t) {
+            throw new AssertionError("could not inspect " + fieldName, t);
+        }
+    }
+
+    private static WebView createPopup(WebView primary, ArenaWebChromeClient chrome) {
+        final WebView.WebViewTransport transport;
+        try {
+            Constructor<WebView.WebViewTransport> constructor =
+                    WebView.WebViewTransport.class.getDeclaredConstructor(WebView.class);
+            constructor.setAccessible(true);
+            transport = constructor.newInstance(primary);
+        } catch (Throwable t) {
+            org.junit.Assume.assumeNoException("WebViewTransport is not constructible on this SDK", t);
+            throw new AssertionError("assumption should stop the test", t);
+        }
+        Message result = new Handler(Looper.getMainLooper()).obtainMessage();
+        result.obj = transport;
+        assertTrue("the primary Chrome client must create the auth popup",
+                chrome.onCreateWindow(primary, false, true, result));
+        WebView popup = transport.getWebView();
+        assertNotNull(popup);
+        return popup;
     }
 }

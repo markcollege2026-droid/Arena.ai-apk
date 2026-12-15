@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import app.arenawebview.locked.BuildConfig;
 import app.arenawebview.locked.policy.BlockReason;
 import app.arenawebview.locked.policy.PolicyMetrics;
 import app.arenawebview.locked.policy.PolicyResult;
@@ -54,6 +55,10 @@ public class ArenaWebViewClient extends WebViewClient {
      *     YouTube video promos) so they do not cover the sidebar on small screens, and
      * (2) enforce vertical scrollability on both the outer sidebar and the conversation history
      *     container so previous conversations are always reachable.
+     *
+     * <p>The first scan runs synchronously; later DOM mutations are coalesced into one rescan per
+     * 200&nbsp;ms, because a busy page (streaming output, a challenge widget inserting and updating
+     * nodes) mutates far more often than a rescan is needed.</p>
      */
     static final String SIDEBAR_GUARD_SCRIPT =
             "(function() {\n"
@@ -196,8 +201,14 @@ public class ArenaWebViewClient extends WebViewClient {
             + "    scanSidebar();\n"
             + "    if (!window.__arenaSidebarGuardInstalled) {\n"
             + "      window.__arenaSidebarGuardInstalled = true;\n"
+            + "      var rescanPending = false;\n"
             + "      var observer = new MutationObserver(function() {\n"
-            + "        scanSidebar();\n"
+            + "        if (rescanPending) return;\n"
+            + "        rescanPending = true;\n"
+            + "        window.setTimeout(function() {\n"
+            + "          rescanPending = false;\n"
+            + "          try { scanSidebar(); } catch (e) {}\n"
+            + "        }, 200);\n"
             + "      });\n"
             + "      observer.observe(document.documentElement || document.body, {\n"
             + "        childList: true,\n"
@@ -207,6 +218,105 @@ public class ArenaWebViewClient extends WebViewClient {
             + "    return 'installed';\n"
             + "  } catch (e) {\n"
             + "    return 'error:' + e;\n"
+            + "  }\n"
+            + "})()";
+
+    /**
+     * Injected into first-party Arena.ai pages to keep content reachable on short screens.
+     *
+     * <p>Reported failure this guards against (Qin F21 Pro, 480x640 physical, 369x465 CSS viewport):
+     * the site's app shell is a fixed-height container that <em>clips</em> instead of scrolling. The
+     * document reports {@code scrollHeight == clientHeight} (so the page cannot scroll at all), no
+     * inner container is scrollable, and roughly the last 130 CSS pixels of the composer - the chat
+     * input and the Agent/Model toolbar, the only way to use the product - hang below the fold,
+     * unreachable: not by scrolling (nothing scrolls), not by pinch-zoom (the layout viewport itself
+     * is only as tall as the screen). The visible symptom is the top edge of a "dialog" card at the
+     * very bottom of the screen that can never be brought into view.</p>
+     *
+     * <p>The guard detects exactly that situation - visible in-flow content below the reachable
+     * document extent on a page whose document cannot scroll - and then, only along the ancestor
+     * chain of that clipped content, turns every container that clips vertically
+     * ({@code overflow-y: hidden/clip}) while actually holding clipped content into a scrollable
+     * container ({@code overflow-y: auto !important}). Nothing else is touched: pages whose document
+     * scrolls are left alone, and so are pages whose content is reachable through an inner
+     * scrollable. While a modal dialog is open the guard does nothing, so the site's own scroll-lock
+     * is never fought. The outcome is recorded on {@code document.documentElement} as
+     * {@code data-arena-layout-guard} (surfaced by the in-app page diagnostics) and logged to the
+     * console.</p>
+     */
+    static final String LAYOUT_GUARD_SCRIPT =
+            "(function() {\n"
+            + "  try {\n"
+            + "    var ATTR = 'data-arena-layout-guard';\n"
+            + "    var UNLOCKED_ATTR = 'data-arena-layout-unlocked';\n"
+            + "    function report(result) {\n"
+            + "      try { document.documentElement.setAttribute(ATTR, String(result).slice(0, 240)); } catch (e) {}\n"
+            + "      try { console.log('[arena] layout guard: ' + result); } catch (e) {}\n"
+            + "      return result;\n"
+            + "    }\n"
+            + "    function dialogOpen() {\n"
+            + "      return !!document.querySelector('[role=\"dialog\"][data-state=\"open\"], [aria-modal=\"true\"][data-state=\"open\"], dialog[open]');\n"
+            + "    }\n"
+            + "    function scan() {\n"
+            + "      if (dialogOpen()) return 'deferred:dialog-open';\n"
+            + "      var doc = document.documentElement;\n"
+            + "      var body = document.body;\n"
+            + "      var vh = window.innerHeight;\n"
+            + "      if (!body) return 'deferred:no-body';\n"
+            + "      var reachable = Math.max(doc.scrollHeight, body.scrollHeight);\n"
+            + "      if (reachable > vh + 2) return 'ok:document-scrolls';\n"
+            + "      var all = body.querySelectorAll('*');\n"
+            + "      var victim = null, deepestBottom = 0;\n"
+            + "      for (var i = 0; i < all.length; i++) {\n"
+            + "        var el = all[i];\n"
+            + "        var st;\n"
+            + "        try { st = getComputedStyle(el); } catch (e) { continue; }\n"
+            + "        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) continue;\n"
+            + "        if (st.position === 'fixed' || st.position === 'absolute') continue;\n"
+            + "        var r = el.getBoundingClientRect();\n"
+            + "        if (r.height < 20 || r.width < 30) continue;\n"
+            + "        if (r.bottom > reachable + 4 && r.bottom > deepestBottom) {\n"
+            + "          victim = el;\n"
+            + "          deepestBottom = r.bottom;\n"
+            + "        }\n"
+            + "      }\n"
+            + "      if (!victim) return 'ok:nothing-clipped';\n"
+            + "      var unlocked = [];\n"
+            + "      var sawUnlocked = false;\n"
+            + "      var node = victim;\n"
+            + "      while (node && node !== body && node !== doc) {\n"
+            + "        var st2;\n"
+            + "        try { st2 = getComputedStyle(node); } catch (e) { break; }\n"
+            + "        if (node.getAttribute(UNLOCKED_ATTR) === '1') sawUnlocked = true;\n"
+            + "        var clipsY = st2.overflowY === 'hidden' || st2.overflowY === 'clip';\n"
+            + "        if (clipsY && node.scrollHeight > node.clientHeight + 2) {\n"
+            + "          node.style.setProperty('overflow-y', 'auto', 'important');\n"
+            + "          node.style.setProperty('-webkit-overflow-scrolling', 'touch', 'important');\n"
+            + "          node.setAttribute(UNLOCKED_ATTR, '1');\n"
+            + "          sawUnlocked = true;\n"
+            + "          unlocked.push(node.tagName.toLowerCase()\n"
+            + "            + (node.id ? '#' + node.id : '')\n"
+            + "            + '[' + node.clientHeight + '/' + node.scrollHeight + ']');\n"
+            + "        }\n"
+            + "        node = node.parentElement;\n"
+            + "      }\n"
+            + "      if (unlocked.length > 0) {\n"
+            + "        return 'unlocked:' + unlocked.join(',')\n"
+            + "          + ' bottom=' + Math.round(deepestBottom) + '/' + Math.round(reachable);\n"
+            + "      }\n"
+            + "      if (sawUnlocked) return 'already-unlocked';\n"
+            + "      return 'clipped:' + Math.round(deepestBottom) + '/' + Math.round(reachable) + ':no-clipper-found';\n"
+            + "    }\n"
+            + "    var result = scan();\n"
+            + "    report(result);\n"
+            + "    if (!window.__arenaLayoutGuardScheduled) {\n"
+            + "      window.__arenaLayoutGuardScheduled = true;\n"
+            + "      window.setTimeout(function() { report(scan()); }, 2500);\n"
+            + "      window.setTimeout(function() { report(scan()); }, 9000);\n"
+            + "    }\n"
+            + "    return result;\n"
+            + "  } catch (e) {\n"
+            + "    return 'error:' + (e && e.message ? e.message : e);\n"
             + "  }\n"
             + "})()";
 
@@ -230,18 +340,22 @@ public class ArenaWebViewClient extends WebViewClient {
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         if (request == null || request.getUrl() == null) {
             host.metrics().increment(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS);
-            host.metrics().recordBlock(BlockReason.NULL_URL, "", null);
+            host.metrics().recordBlock(BlockReason.NULL_URL, "", null,
+                    PolicyMetrics.BlockContext.MAIN_FRAME_NAVIGATION);
             host.onNavigationBlocked("", null);
             return true;
         }
         String url = request.getUrl().toString();
         boolean mainFrame = request.isForMainFrame();
+        boolean redirect = isRedirect(request);
 
         // An iframe is judged as an embedded document, not as the app's page: a widget frame from an
         // asset host is allowed to render, while the main frame may only ever be an Arena.ai or sign-in
         // page. This is the difference between "the app can show this" and "the app can fetch this".
+        // The main WebView is stricter than the OAuth window: a connector provider's login page is
+        // a valid document there, but it must never become the app's own page.
         PolicyResult result = mainFrame
-                ? host.policy().evaluateNavigation(url)
+                ? host.policy().evaluatePrimaryDocument(url)
                 : host.policy().evaluateSubdocument(url);
         if (result.isAllowed()) {
             if (mainFrame) {
@@ -253,7 +367,12 @@ public class ArenaWebViewClient extends WebViewClient {
             return false;
         }
 
-        recordBlock(result, url, mainFrame, isRedirect(request));
+        PolicyMetrics.BlockContext context = mainFrame
+                ? (redirect ? PolicyMetrics.BlockContext.MAIN_FRAME_REDIRECT
+                        : PolicyMetrics.BlockContext.MAIN_FRAME_NAVIGATION)
+                : (redirect ? PolicyMetrics.BlockContext.SUBFRAME_REDIRECT
+                        : PolicyMetrics.BlockContext.SUBFRAME_NAVIGATION);
+        recordBlock(result, url, mainFrame, redirect, context);
         if (mainFrame) {
             host.onNavigationBlocked(url, result);
         }
@@ -267,11 +386,11 @@ public class ArenaWebViewClient extends WebViewClient {
     @Override
     @SuppressWarnings("deprecation")
     public boolean shouldOverrideUrlLoading(WebView view, String url) {
-        PolicyResult result = host.policy().evaluateNavigation(url);
+        PolicyResult result = host.policy().evaluatePrimaryDocument(url);
         if (result.isAllowed()) {
             return false;
         }
-        recordBlock(result, url, true, false);
+        recordBlock(result, url, true, false, PolicyMetrics.BlockContext.MAIN_FRAME_NAVIGATION);
         host.onNavigationBlocked(url, result);
         return true;
     }
@@ -284,19 +403,28 @@ public class ArenaWebViewClient extends WebViewClient {
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         if (request == null || request.getUrl() == null) {
             host.metrics().increment(PolicyMetrics.Counter.BLOCKED_REQUESTS);
-            host.metrics().recordBlock(BlockReason.NULL_URL, "", null);
+            host.metrics().recordBlock(BlockReason.NULL_URL, "", null,
+                    PolicyMetrics.BlockContext.SUBRESOURCE_REQUEST);
             return BlockedResponses.create(null);
         }
         Uri uri = request.getUrl();
         String url = uri.toString();
+        boolean mainFrame = request.isForMainFrame();
+        boolean subdocument = !mainFrame && isSubdocumentRequest(request);
+        boolean redirect = isRedirect(request);
+        // A new window's about:blank is only a hidden bootstrap document. The popup subclass opts into
+        // that one narrow case; every actual main-frame request is checked again at the network layer.
+        if (mainFrame && allowInertMainFrameRequest(view, url)) {
+            return null;
+        }
         // The network layer sees every hop of every load, so it must ask the right question for each: a
         // main-frame request *is* the page (an asset host, a blob or a data URL must be refused here even
         // if an earlier hook were ever skipped); an embedded frame (Sec-Fetch-Dest: iframe/frame/embed)
         // must pass the embedded-document rules; sub-resources inside an approved page use evaluateRequest.
         PolicyResult result;
-        if (request.isForMainFrame()) {
-            result = host.policy().evaluateNavigation(url);
-        } else if (isSubdocumentRequest(request)) {
+        if (mainFrame) {
+            result = evaluateMainFrameRequest(view, url);
+        } else if (subdocument) {
             result = host.policy().evaluateSubdocument(url);
         } else {
             result = host.policy().evaluateRequest(url);
@@ -306,42 +434,47 @@ public class ArenaWebViewClient extends WebViewClient {
             // and WebView's own cache working: nothing is proxied, rewritten or buffered.
             return null;
         }
-        final boolean mainFrame = request.isForMainFrame();
-        final boolean redirect = isRedirect(request);
         final String blockedUrl = url;
         final PolicyResult blockedResult = result;
-        recordBlock(result, url, mainFrame, redirect);
-        logRefusal(result, url, mainFrame);
+        boolean popupRequest = this instanceof PopupRouterClient;
+        PolicyMetrics.BlockContext context = mainFrame
+                ? (popupRequest
+                        ? (redirect ? PolicyMetrics.BlockContext.POPUP_MAIN_FRAME_REQUEST_REDIRECT
+                                : PolicyMetrics.BlockContext.POPUP_MAIN_FRAME_REQUEST)
+                        : (redirect ? PolicyMetrics.BlockContext.MAIN_FRAME_REQUEST_REDIRECT
+                                : PolicyMetrics.BlockContext.MAIN_FRAME_REQUEST))
+                : (subdocument
+                        ? (redirect ? PolicyMetrics.BlockContext.SUBDOCUMENT_REQUEST_REDIRECT
+                                : PolicyMetrics.BlockContext.SUBDOCUMENT_REQUEST)
+                        : (redirect ? PolicyMetrics.BlockContext.SUBRESOURCE_REQUEST_REDIRECT
+                                : PolicyMetrics.BlockContext.SUBRESOURCE_REQUEST));
+        recordBlock(result, url, mainFrame, redirect, context);
+        logRefusal(result, url, context);
         if (mainFrame) {
-            // shouldInterceptRequest runs on a background thread; hop to the UI thread before the host
-            // touches any view.
-            postToUi(view, new Runnable() {
-                @Override
-                public void run() {
-                    host.onPageLoadBlocked(blockedUrl, blockedResult);
-                }
-            });
+            onMainFrameRequestBlocked(view, blockedUrl, blockedResult);
         }
         return BlockedResponses.create(result);
     }
 
     /**
-     * Writes one line per distinct refused destination to logcat.
-     *
-     * <p>Without this, a page whose script was refused simply behaves strangely - which is exactly how a
-     * sign-in form can end up dead with nothing to see. The line names the reason, the host and the path
-     * (never the query string), so a user report can be matched against the allow-list.</p>
+     * Writes one line per distinct refused destination to logcat in debug builds only. The same
+     * query-free details are available in the existing copy-diagnostics report.
      */
-    private void logRefusal(PolicyResult result, String url, boolean mainFrame) {
+    private void logRefusal(PolicyResult result, String url, PolicyMetrics.BlockContext context) {
+        if (!BuildConfig.DEBUG) {
+            return;
+        }
         String reason = result == null || result.reason() == null ? "?" : result.reason().name();
         String host = result == null ? "" : result.canonicalHost();
         String path = pathOnly(url);
+        String contextLabel = context == null ? PolicyMetrics.BlockContext.UNSPECIFIED.label() : context.label();
         synchronized (loggedRefusals) {
-            if (loggedRefusals.size() >= MAX_LOGGED_REFUSALS || !loggedRefusals.add(reason + "|" + host + path)) {
+            String key = contextLabel + "|" + reason + "|" + host + path;
+            if (loggedRefusals.size() >= MAX_LOGGED_REFUSALS || !loggedRefusals.add(key)) {
                 return;
             }
         }
-        Log.i(TAG, "refused " + (mainFrame ? "document" : "sub-resource") + ": " + reason
+        Log.i(TAG, "refused context=" + contextLabel + " reason=" + reason
                 + " host=" + host + " path=" + path);
     }
 
@@ -368,6 +501,19 @@ public class ArenaWebViewClient extends WebViewClient {
         return url.substring(slash, end);
     }
 
+    /** Host for diagnostics only; the policy itself remains responsible for every security decision. */
+    private static String hostFromUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            return "";
+        }
+        try {
+            String host = Uri.parse(url).getHost();
+            return host == null ? "" : host.toLowerCase(java.util.Locale.ROOT);
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Final-URL verification
     // ---------------------------------------------------------------------------------------------
@@ -385,6 +531,7 @@ public class ArenaWebViewClient extends WebViewClient {
         if (host.isPrimaryWebView(view)) {
             if (host.policy().isProductNavigation(url)) {
                 injectSidebarGuard(view);
+                injectLayoutGuard(view);
             }
             host.onPageFinished(url);
         }
@@ -397,10 +544,11 @@ public class ArenaWebViewClient extends WebViewClient {
             // Hidden popup windows never drive the visible UI; their own client handles routing.
             return;
         }
-        PolicyResult result = host.policy().evaluateNavigation(url);
+        PolicyResult result = host.policy().evaluatePrimaryDocument(url);
         if (!result.isAllowed()) {
             host.metrics().increment(PolicyMetrics.Counter.RECOVERY_RELOADS);
-            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url);
+            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url,
+                    PolicyMetrics.BlockContext.HISTORY_VERIFICATION);
             // Do not let a refused URL stay in the history stack either: back navigation must only ever
             // be able to reach verified pages.
             view.clearHistory();
@@ -409,6 +557,7 @@ public class ArenaWebViewClient extends WebViewClient {
         }
         if (host.policy().isProductNavigation(url)) {
             injectSidebarGuard(view);
+            injectLayoutGuard(view);
         }
     }
 
@@ -423,6 +572,21 @@ public class ArenaWebViewClient extends WebViewClient {
         }
     }
 
+    /**
+     * Runs {@link #LAYOUT_GUARD_SCRIPT} in the page. Same trust boundary as the sidebar guard:
+     * first-party product pages of the primary WebView only, never a connector or sign-in page.
+     */
+    void injectLayoutGuard(WebView view) {
+        if (view == null) {
+            return;
+        }
+        try {
+            view.evaluateJavascript(LAYOUT_GUARD_SCRIPT, null);
+        } catch (Throwable ignored) {
+            // Detached or uninitialised WebView in unit/synthetic tests.
+        }
+    }
+
     private void verifyFinalUrl(WebView view, String url, String where) {
         if (url == null || url.isEmpty()) {
             return;
@@ -430,10 +594,11 @@ public class ArenaWebViewClient extends WebViewClient {
         if (!host.isPrimaryWebView(view)) {
             return;
         }
-        PolicyResult result = host.policy().evaluateNavigation(url);
+        PolicyResult result = host.policy().evaluatePrimaryDocument(url);
         if (!result.isAllowed()) {
             host.metrics().increment(PolicyMetrics.Counter.RECOVERY_RELOADS);
-            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url);
+            host.metrics().recordBlock(result.reason(), result.canonicalHost(), url,
+                    PolicyMetrics.BlockContext.FINAL_URL_VERIFICATION);
             host.onRecoveryRequired(where + ":" + (result.reason() == null ? "?" : result.reason().name()), url);
         }
     }
@@ -459,10 +624,11 @@ public class ArenaWebViewClient extends WebViewClient {
     @Override
     public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
         host.metrics().increment(PolicyMetrics.Counter.BLOCKED_SSL_ERRORS);
-        host.metrics().recordBlock(BlockReason.CAPABILITY_DISABLED,
-                error == null ? "" : String.valueOf(error.getUrl()), null);
+        String url = error == null || error.getUrl() == null ? "" : error.getUrl();
+        host.metrics().recordBlock(BlockReason.CAPABILITY_DISABLED, hostFromUrl(url), url,
+                PolicyMetrics.BlockContext.TLS_ERROR);
         handler.cancel();
-        host.onSslErrorBlocked(error == null ? "" : String.valueOf(error.getUrl()));
+        host.onSslErrorBlocked(url);
     }
 
     @Override
@@ -489,7 +655,13 @@ public class ArenaWebViewClient extends WebViewClient {
                                   SafeBrowsingResponse callback) {
         host.metrics().increment(PolicyMetrics.Counter.BLOCKED_SAFE_BROWSING);
         String url = request == null || request.getUrl() == null ? "" : request.getUrl().toString();
-        host.metrics().recordBlock(BlockReason.CAPABILITY_DISABLED, "", url);
+        String blockedHost = request == null || request.getUrl() == null
+                ? ""
+                : hostFromUrl(url);
+        PolicyMetrics.BlockContext context = request != null && request.isForMainFrame()
+                ? PolicyMetrics.BlockContext.SAFE_BROWSING_MAIN_FRAME
+                : PolicyMetrics.BlockContext.SAFE_BROWSING_SUBRESOURCE;
+        host.metrics().recordBlock(BlockReason.CAPABILITY_DISABLED, blockedHost, url, context);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             // Go back to the last safe page instead of showing the unsafe one.
             callback.backToSafety(true);
@@ -521,7 +693,37 @@ public class ArenaWebViewClient extends WebViewClient {
         return host;
     }
 
-    protected void recordBlock(PolicyResult result, String url, boolean mainFrame, boolean redirect) {
+    /** Main-frame request policy; the primary client defaults to the stricter primary-document rule. */
+    protected PolicyResult evaluateMainFrameRequest(WebView view, String url) {
+        return host.policy().evaluatePrimaryDocument(url);
+    }
+
+    /** Only popup clients may admit an inert bootstrap document such as a new window's about:blank. */
+    protected boolean allowInertMainFrameRequest(WebView view, String url) {
+        return false;
+    }
+
+    /**
+     * A blocked main-frame request must not make the activity show a primary-page error for a popup.
+     * Popup subclasses may instead close their own window on the UI thread.
+     */
+    protected void onMainFrameRequestBlocked(final WebView view, final String url,
+                                             final PolicyResult result) {
+        if (!host.isPrimaryWebView(view)) {
+            return;
+        }
+        // shouldInterceptRequest runs on a background thread; hop to the UI thread before the host
+        // touches any view.
+        postToUi(view, new Runnable() {
+            @Override
+            public void run() {
+                host.onPageLoadBlocked(url, result);
+            }
+        });
+    }
+
+    protected void recordBlock(PolicyResult result, String url, boolean mainFrame, boolean redirect,
+                               PolicyMetrics.BlockContext context) {
         PolicyMetrics metrics = host.metrics();
         metrics.increment(mainFrame
                 ? PolicyMetrics.Counter.BLOCKED_NAVIGATIONS
@@ -530,7 +732,7 @@ public class ArenaWebViewClient extends WebViewClient {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_REDIRECTS);
         }
         metrics.recordBlock(result == null ? BlockReason.NULL_URL : result.reason(),
-                result == null ? "" : result.canonicalHost(), url);
+                result == null ? "" : result.canonicalHost(), url, context);
     }
 
     private static boolean isRedirect(WebResourceRequest request) {

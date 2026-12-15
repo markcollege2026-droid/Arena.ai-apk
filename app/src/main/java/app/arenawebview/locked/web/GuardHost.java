@@ -84,14 +84,14 @@ public interface GuardHost {
     void onPopupClosed(WebView popup);
 
     /**
-     * A pop-up turned out to be a sign-in hand-off (Google's account host) and must be shown as a real
-     * window <em>inside this app</em>, still driven by Chromium.
+     * A pop-up turned out to be a Google sign-in or reviewed connector OAuth hand-off and must be shown as
+     * a real window <em>inside this app</em>, still driven by Chromium.
      *
      * <p>This exists because the OAuth pop-up flow is not a navigation: the sign-in page hands the result
      * back to the page that opened it through {@code window.opener}/postMessage. Re-loading the URL in
      * the main WebView - which is what happens to every other pop-up - would break that contract, so the
-     * window is shown instead. It is <b>never</b> handed to a system browser and it is policed by exactly
-     * the same policy as the main view: it may only display sign-in hosts and Arena.ai pages.</p>
+     * window is shown instead. It is <b>never</b> handed to a system browser and it is policed by the exact
+     * host/path policy: only approved sign-in or connector pages and Arena.ai return pages may be displayed.</p>
      *
      * @param popup the WebView Chromium created for the window; the host must attach it and must destroy
      *              it when the window closes

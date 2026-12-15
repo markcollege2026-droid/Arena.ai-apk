@@ -5,12 +5,13 @@ name: Android CI
 # Jobs
 #   unit-tests          - the security core on the JVM: URL policy, allow-list, back navigation,
 #                         manifest/network-config and source invariants. Fast and blocking.
-#   build-apk           - debug + release APKs, plus a verification pass over the *shipped* APK
-#                         (badging: package name, permissions, not debuggable, minSdk).
+#   build-apk           - builds/verifies both variants; publishes the debug APK only as a separate
+#                         user-testing artifact, and the non-debug release APK as a release artifact.
 #   instrumented-tests  - the same guards on a real Android emulator with a real WebView.
 #                         Not a dependency of the release job, so emulator flakiness can never block
 #                         a build - but it is reported honestly (red means red).
-#   release             - attaches the APK and its checksum to a GitHub Release when a v* tag is pushed.
+#   release             - stable v* tags require a private signing key; v*-demo tags force the public
+#                         demo key and create a clearly marked test prerelease. Only release APKs attach.
 
 on:
   push:
@@ -21,6 +22,12 @@ on:
       - 'v*'
   pull_request:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Run all jobs, or only the responsive-screen matrix (for quick diagnosis).'
+        type: choice
+        default: all
+        options: [all, responsive]
 
 permissions:
   contents: write
@@ -31,6 +38,7 @@ concurrency:
 
 jobs:
   unit-tests:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'responsive'
     name: Unit tests (JVM)
     runs-on: ubuntu-latest
     steps:
@@ -55,7 +63,68 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:testDebugUnitTest --stacktrace 2>&1 | tee /tmp/unit-tests.log
+
+      - name: Summarise unit test results
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = failures = 0
+          for path in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError:
+                  continue
+              for case in root.iter('testcase'):
+                  total += 1
+                  if case.find('failure') is not None or case.find('error') is not None:
+                      failures += 1
+          print(f'::notice title=JVM suite::{total} test cases reported, {failures} failed')
+          PY
+
+      - name: Annotate unit test failures
+        if: failure()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, os, re, xml.etree.ElementTree as ET
+          def esc(msg):
+              return msg.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          def trim(text, limit=1800):
+              text = (text or '').strip()
+              return text if len(text) <= limit else text[-limit:]
+          total = failures = 0
+          for path in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError:
+                  continue
+              for case in root.iter('testcase'):
+                  total += 1
+                  problem = case.find('failure')
+                  if problem is None:
+                      problem = case.find('error')
+                  if problem is None:
+                      continue
+                  failures += 1
+                  if failures <= 12:
+                      message = (problem.get('message') or '') + '\n' + (problem.text or '')
+                      title = case.get('classname', '?').split('.')[-1] + '.' + case.get('name', '?')
+                      print(f'::error title={esc(title)}::{esc(trim(message))}')
+          print(f'::notice title=Unit tests::{total} cases reported, {failures} failed')
+          if os.path.exists('/tmp/unit-tests.log'):
+              log = open('/tmp/unit-tests.log', errors='replace').read()
+              lines = [l for l in log.splitlines()
+                       if re.search(r'error:|FAILED|What went wrong|Exception|Could not|Test failed|'
+                                    r'Execution failed|BUILD FAILED|FAILURE:', l)]
+              title = ('Unit tests did not report any cases' if total == 0
+                       else 'Gradle failed with no failing test cases')
+              print(f'::error title={title}::{esc(trim(chr(10).join(lines[-60:]) or log))}')
+          PY
 
       - name: Publish unit test results
         if: always()
@@ -69,6 +138,7 @@ jobs:
           retention-days: 30
 
   build-apk:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'responsive'
     name: Build APK
     runs-on: ubuntu-latest
     needs: unit-tests
@@ -85,27 +155,107 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install a custom signing key (optional)
+      - name: Configure signing key for CI or release
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PATH_SECRET: ${{ secrets.SIGNING_KEYSTORE_PATH }}
+          SIGNING_STORE_PASSWORD_SECRET: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS_SECRET: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD_SECRET: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_STORE_TYPE_SECRET: ${{ secrets.SIGNING_STORE_TYPE }}
         run: |
-          if [ -z "${SIGNING_KEYSTORE_BASE64:-}" ]; then
-            echo "No SIGNING_KEYSTORE_BASE64 secret: the committed demo key will be used."
+          set -euo pipefail
+          write_signing_config() {
+            {
+              printf 'SIGNING_KEYSTORE_PATH=%s\n' "$1"
+              printf 'SIGNING_STORE_PASSWORD=%s\n' "$2"
+              printf 'SIGNING_KEY_ALIAS=%s\n' "$3"
+              printf 'SIGNING_KEY_PASSWORD=%s\n' "$4"
+              printf 'SIGNING_STORE_TYPE=%s\n' "$5"
+            } >> "$GITHUB_ENV"
+          }
+
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" == *-demo ]]; then
+            write_signing_config 'keystore/arena-webview-demo.p12' 'arenawebview' 'arenawebview' 'arenawebview' 'PKCS12'
+            echo '::notice title=Demo signing::This explicit -demo tag uses the public demo key for a test/sideload prerelease.'
             exit 0
           fi
-          echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > /tmp/release-signing.p12
-          echo "SIGNING_KEYSTORE_PATH=/tmp/release-signing.p12" >> "$GITHUB_ENV"
-          echo "SIGNING_STORE_TYPE=PKCS12" >> "$GITHUB_ENV"
-          echo "Installed the custom signing key."
+
+          if [[ -n "${SIGNING_KEYSTORE_BASE64:-}" ]]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > /tmp/release-signing.p12
+            write_signing_config '/tmp/release-signing.p12' "${SIGNING_STORE_PASSWORD_SECRET:-arenawebview}" "${SIGNING_KEY_ALIAS_SECRET:-arenawebview}" "${SIGNING_KEY_PASSWORD_SECRET:-arenawebview}" "${SIGNING_STORE_TYPE_SECRET:-PKCS12}"
+            echo 'Installed the configured signing key.'
+          elif [[ -n "${SIGNING_KEYSTORE_PATH_SECRET:-}" ]]; then
+            if [[ ! -f "$SIGNING_KEYSTORE_PATH_SECRET" ]]; then
+              echo '::error title=Signing keystore unavailable::SIGNING_KEYSTORE_PATH does not identify a file on this runner.'
+              exit 1
+            fi
+            write_signing_config "$SIGNING_KEYSTORE_PATH_SECRET" "${SIGNING_STORE_PASSWORD_SECRET:-arenawebview}" "${SIGNING_KEY_ALIAS_SECRET:-arenawebview}" "${SIGNING_KEY_PASSWORD_SECRET:-arenawebview}" "${SIGNING_STORE_TYPE_SECRET:-PKCS12}"
+            echo 'Using the configured signing keystore path.'
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo '::error title=Production signing key required::Stable v* releases require a private signing key. Use an explicit -demo tag only for a test/sideload prerelease.'
+            exit 1
+          else
+            write_signing_config 'keystore/arena-webview-demo.p12' 'arenawebview' 'arenawebview' 'arenawebview' 'PKCS12'
+            echo 'No private signing key is configured; using the public demo key for CI artifacts only.'
+          fi
 
       - name: Build debug and release APKs
-        env:
-          # Optional: point at your own release key. Without these the committed demo key is used.
-          SIGNING_KEYSTORE_PATH: ${{ secrets.SIGNING_KEYSTORE_PATH }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          run_build() {
+            ( ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease --stacktrace; echo $? > /tmp/gradle-exit ) 2>&1 | tee /tmp/gradle-build.log
+          }
+          run_build
+          # Maven Central and Google's Maven mirror occasionally answer 429 to a shared runner
+          # (observed twice on this workflow). That is not a build failure; retry once, slowly.
+          if [ "$(cat /tmp/gradle-exit)" != "0" ] \
+             && grep -qE "status code 429|Could not (GET|HEAD) " /tmp/gradle-build.log; then
+            echo "::warning title=Transient dependency-store failure::Upstream answered 429/transport error; retrying the build once after 60 s"
+            sleep 60
+            run_build
+          fi
+          test "$(cat /tmp/gradle-exit)" = 0
+
+      - name: Verify the debug APK for user testing
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          "$AAPT2" dump badging "$APK" > debug-apk-badging.txt
+          cat debug-apk-badging.txt
+
+          fail=0
+          check() { # name, pattern, expect_present(1/0)
+            if grep -qE "$2" debug-apk-badging.txt; then found=1; else found=0; fi
+            if [ "$found" -ne "$3" ]; then echo "FAILED: $1"; fail=1; else echo "ok: $1"; fi
+          }
+
+          check "package id"                "package: name='app.arenawebview.locked'" 1
+          check "debug APK is debuggable"   "application-debuggable" 1
+          check "INTERNET permission"       "uses-permission: name='android.permission.INTERNET'" 1
+          check "no CAMERA permission"      "uses-permission: name='android.permission.CAMERA'" 0
+          check "no location permission"    "uses-permission: name='android.permission.ACCESS_FINE_LOCATION'" 0
+          check "no storage permission"     "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE'" 0
+          check "no READ_CONTACTS"          "uses-permission: name='android.permission.READ_CONTACTS'" 0
+          exit $fail
+
+      - name: Checksum the debug APK
+        run: |
+          set -euo pipefail
+          sha256sum app/build/outputs/apk/debug/app-debug.apk > debug-APK-SHA256SUMS.txt
+
+      - name: Publish the debug APK for user testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-webview-debug-apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            debug-apk-badging.txt
+            debug-APK-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Verify the release APK
         run: |
@@ -137,27 +287,50 @@ jobs:
           grep -E "package:|sdkVersion|targetSdkVersion|launchable-activity|uses-permission" apk-badging.txt || true
           exit $fail
 
-      - name: Checksums
+      - name: Checksum the release APK
         run: |
           set -euo pipefail
-          for apk in $(find app/build/outputs/apk -name '*.apk'); do
-            sha256sum "$apk" | tee -a APK-SHA256SUMS.txt
-          done
-          cat APK-SHA256SUMS.txt
+          APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          test -n "$APK"
+          sha256sum "$APK" | tee APK-SHA256SUMS.txt
 
-      - name: Upload APKs
+      - name: Publish APK evidence as annotations
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          def esc(msg):
+              return msg.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          if os.path.exists('APK-SHA256SUMS.txt'):
+              print('::notice title=APK SHA-256 checksums::' + esc(open('APK-SHA256SUMS.txt').read().strip()))
+          if os.path.exists('apk-badging.txt'):
+              lines = [l for l in open('apk-badging.txt', errors='replace') if
+                       l.startswith(('package:', 'sdkVersion:', 'targetSdkVersion:',
+                                     'launchable-activity:', 'uses-permission:', 'application:'))]
+              print('::notice title=Release APK badging::' + esc('\n'.join(lines[:25])))
+          # The build itself failed: surface the Gradle tail so the failure is readable from the
+          # Checks API without downloading the raw log.
+          if os.path.exists('/tmp/gradle-build.log'):
+              failed = not os.path.exists('/tmp/gradle-exit') or open('/tmp/gradle-exit').read().strip() != '0'
+              if failed:
+                  tail = open('/tmp/gradle-build.log', errors='replace').read()[-4000:]
+                  print('::error title=Gradle build failed::' + esc(tail))
+          PY
+
+      - name: Upload the release APK
         uses: actions/upload-artifact@v4
         with:
           name: arena-webview-apk
           path: |
             app/build/outputs/apk/release/*.apk
-            app/build/outputs/apk/debug/*.apk
             APK-SHA256SUMS.txt
             apk-badging.txt
           if-no-files-found: error
           retention-days: 90
 
   instrumented-tests:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'responsive'
     name: Instrumented tests (emulator)
     runs-on: ubuntu-latest
     needs: unit-tests
@@ -194,7 +367,7 @@ jobs:
             set -x
             mkdir -p docs/evidence
             adb logcat -c || true
-            ( ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace; echo $? > /tmp/gradle-exit ) 2>&1 | tee /tmp/gradle-instrumented.log
+            bash scripts/instrumented-run.sh 2>&1 | tee /tmp/gradle-instrumented.log
             test "$(cat /tmp/gradle-exit)" = 0 || echo "instrumented tests reported failures" > /tmp/instrumented-failed
             adb logcat -d -s ArenaWebViewLocked:V > docs/evidence/device-logcat.txt || true
             # Screenshot of the app as evidence of what it renders in this environment. The connected
@@ -290,6 +463,89 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  responsive-tests:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'core'
+    name: Responsive tests (${{ matrix.screen }})
+    runs-on: ubuntu-latest
+    # No dependency on unit-tests: the responsive job must also be dispatchable on its own.
+    strategy:
+      fail-fast: false
+      matrix:
+        # Phone portrait, phone landscape and a small tablet. The app's main page grew with Agent Mode;
+        # this matrix measures that it still reaches the end and that the sidebar scrolls on all three.
+        screen: ['720x1280', '1280x720', '800x1280']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Record responsive job preflight
+        shell: bash
+        run: |
+          mkdir -p docs/evidence/responsive
+          printf 'screen=%s\ncwd=%s\n' '${{ matrix.screen }}' "$PWD" > docs/evidence/responsive/preflight.txt
+          ls -la docs/evidence/responsive
+
+      - name: Measure scrollability at ${{ matrix.screen }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: bash scripts/responsive-probe.sh ${{ matrix.screen }}
+      - name: Publish responsive probe as an annotation
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, os, re, xml.etree.ElementTree as ET
+          def esc(s):
+              return s.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::notice title=Responsive annotation step::ran')
+          for path in sorted(glob.glob('docs/evidence/responsive/*')):
+              text = open(path, errors='replace').read()[-1600:]
+              print(f'::notice title=Evidence {os.path.basename(path)}::{esc(text)}')
+          for path in sorted(glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)):
+              root = ET.parse(path).getroot()
+              for case in root.iter('testcase'):
+                  problem = case.find('failure') if case.find('failure') is not None else case.find('error')
+                  if problem is not None:
+                      msg = ((problem.get('message') or '') + '\n' + (problem.text or ''))[-1600:]
+                      print('::error title=Responsive test ' + case.get('name', '?') + '::' + esc(msg))
+          if not glob.glob('docs/evidence/responsive/*'):
+              print('::error title=Responsive evidence missing::No evidence files were produced')
+          PY
+
+      - name: Upload responsive evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: responsive-evidence-${{ matrix.screen }}
+          path: |
+            docs/evidence/responsive/**
+            app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/**
+          if-no-files-found: warn
+          retention-days: 30
+
   release:
     name: Publish release
     runs-on: ubuntu-latest
@@ -311,10 +567,40 @@ jobs:
         run: |
           set -euo pipefail
           ls -laR dist
-          mapfile -t FILES < <(find dist -type f \
-            \( -name '*.apk' -o -name 'APK-SHA256SUMS.txt' -o -name 'apk-badging.txt' \))
-          printf 'attaching: %s\n' "${FILES[@]}"
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "Arena WebView (Locked) ${GITHUB_REF_NAME}" \
-            --notes-file docs/RELEASE_NOTES.md \
-            "${FILES[@]}" 
+
+          # The Actions artifact named arena-webview-apk contains only the non-debug release APK.
+          release_apk="$(find dist -type f -name 'app-release.apk' -print -quit)"
+          badging="$(find dist -type f -name 'apk-badging.txt' -print -quit)"
+          test -n "$release_apk"
+          test -n "$badging"
+          [[ "$release_apk" != *debug* ]]
+
+          release_asset="dist/Arena-WebView-${GITHUB_REF_NAME}-release.apk"
+          cp "$release_apk" "$release_asset"
+          checksum="dist/Release-APK-SHA256SUMS.txt"
+          (cd dist && sha256sum "$(basename "$release_asset")" > "$(basename "$checksum")")
+
+          title="Arena WebView (Locked) ${GITHUB_REF_NAME}"
+          notes_file=docs/RELEASE_NOTES.md
+          if [[ "$GITHUB_REF_NAME" == *-demo ]]; then
+            title="Arena WebView (Locked) ${GITHUB_REF_NAME} — TEST/SIDELOAD (demo-signed)"
+            notes_file=dist/test-release-notes.md
+            {
+              printf '%s\n\n' '# TEST/SIDELOAD BUILD — NOT FOR PRODUCTION'
+              printf '%s\n\n' 'This prerelease is signed with the publicly committed demo key. It is for test/sideload use only; it is not production-signed or suitable for Play Store distribution.'
+              printf '%s\n\n' 'The debuggable APK is intentionally not attached. It is available separately as the `arena-webview-debug-apk` Actions artifact for 90 days.'
+              cat docs/RELEASE_NOTES.md
+            } > "$notes_file"
+            echo "Creating a clearly marked demo prerelease; attaching release APK only."
+            gh release create "${GITHUB_REF_NAME}" \
+              --prerelease \
+              --title "$title" \
+              --notes-file "$notes_file" \
+              "$release_asset" "$checksum" "$badging"
+          else
+            echo "Creating a stable release; attaching release APK only."
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "$title" \
+              --notes-file "$notes_file" \
+              "$release_asset" "$checksum" "$badging"
+          fi

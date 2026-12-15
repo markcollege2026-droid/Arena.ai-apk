@@ -29,7 +29,7 @@ import app.arenawebview.locked.R;
  *   <li>The window is a normal child of this activity's view hierarchy - no second activity, no
  *       {@code startActivity}, no system browser.</li>
  *   <li>It is policed by the same policy as the main view: the pop-up's client refuses anything that is
- *       not a sign-in host or an Arena.ai page (see {@code PopupRouterClient}).</li>
+ *       not an approved sign-in/connector step or Arena.ai return page (see {@code PopupRouterClient}).</li>
  *   <li>It can always be closed by the user, and closing it destroys the WebView rather than parking it.</li>
  * </ul>
  */

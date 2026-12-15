@@ -156,7 +156,8 @@ public final class WebViewHardening {
                 public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
                     if (request == null || request.getUrl() == null) {
                         metrics.increment(PolicyMetrics.Counter.BLOCKED_REQUESTS);
-                        metrics.recordBlock(app.arenawebview.locked.policy.BlockReason.NULL_URL, "", null);
+                        metrics.recordBlock(app.arenawebview.locked.policy.BlockReason.NULL_URL, "", null,
+                                PolicyMetrics.BlockContext.SERVICE_WORKER_REQUEST);
                         return BlockedResponses.create(null);
                     }
                     String url = request.getUrl().toString();
@@ -165,7 +166,8 @@ public final class WebViewHardening {
                         return null;
                     }
                     metrics.increment(PolicyMetrics.Counter.BLOCKED_REQUESTS);
-                    metrics.recordBlock(result.reason(), result.canonicalHost(), url);
+                    metrics.recordBlock(result.reason(), result.canonicalHost(), url,
+                            PolicyMetrics.BlockContext.SERVICE_WORKER_REQUEST);
                     return BlockedResponses.create(result);
                 }
             });
@@ -205,7 +207,7 @@ public final class WebViewHardening {
                         ? app.arenawebview.locked.policy.BlockReason.UNSUPPORTED_SCHEME
                         : result.reason();
                 host.metrics().increment(PolicyMetrics.Counter.BLOCKED_DOWNLOADS);
-                host.metrics().recordBlock(reason, hostName, url);
+                host.metrics().recordBlock(reason, hostName, url, PolicyMetrics.BlockContext.DOWNLOAD);
                 host.onDownloadBlocked(url, mimeType);
                 return;
             }

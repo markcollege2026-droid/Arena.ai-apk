@@ -7,14 +7,89 @@ UI, and it does not touch Arena.ai's authentication, CAPTCHA or access rules.
 **Installable APK:** [Releases page](https://github.com/markcollege2026-droid/Arena.ai-apk/releases) -
 or download the `arena-webview-apk` artifact from the [Actions runs](https://github.com/markcollege2026-droid/Arena.ai-apk/actions).
 
-**Package:** `app.arenawebview.locked` · **versionName:** 1.3.1 · **minSdk:** 24 (Android 7.0) ·
+**Package:** `app.arenawebview.locked` · **versionName:** 1.4.4 (`versionCode 10`) · **minSdk:** 24 (Android 7.0) ·
 **targetSdk:** 35 · **permissions:** `INTERNET`, `ACCESS_NETWORK_STATE` only.
 
 > Read [SECURITY.md](SECURITY.md) for the threat model and an honest list of what a WebView wrapper
 > *cannot* police. Read [TEST_REPORT.md](TEST_REPORT.md) for what has actually been executed and
 > measured, and [docs/EVIDENCE.md](docs/EVIDENCE.md) for the raw CI output.
 
-**What is new in 1.3.1 / 1.3.0:**
+**What is new in 1.4.0-1.4.4 - connectors, measured responsive pages, reachable small-screen
+layouts and a verified-fast Turnstile path:**
+
+* **Verification path measured and kept honest (`1.4.4`).** `TurnstileProbeTest` drives a real
+  Cloudflare Turnstile widget - configured with Cloudflare's official always-passes *testing*
+  sitekey, so no real challenge is triggered - through the app's full production stack: the loopback
+  egress proxy, the hardened WebView and the real policy clients. Measured on CI (two runs): the challenge
+  script crossed the proxy in 216-253 ms, the widget used three requests total, and the dummy token
+  arrived in 5.2-5.75 s end-to-end, with zero policy refusals - the pins
+  (`/turnstile/`, `/cdn-cgi/challenge-platform/`) cover the widget's real production URLs. The same
+  release coalesces the sidebar guard's DOM-observer work into one rescan per 200 ms (it previously
+  rescanned the whole sidebar on every mutation - exactly during streaming and challenge rendering)
+  and documents the full investigation in
+  [docs/TURNSTILE_PERF_REPORT.md](docs/TURNSTILE_PERF_REPORT.md), including what was deliberately
+  left untouched (site-side script scheduling, preconnect hints, Arena's server-side siteverify).
+
+* **Clipped content becomes reachable on small screens (`1.4.3`).** On short viewports (reported on a
+  480x640 phone with a 369x465 CSS viewport) the site's agent page renders a fixed-height app shell
+  that *clips* its composer instead of scrolling: the document cannot scroll, no container is
+  scrollable, and the chat input hangs below the fold, unreachable - the "top of a dialog box stuck at
+  the bottom of the screen". `ArenaWebViewClient.LAYOUT_GUARD_SCRIPT`, injected on first-party product
+  pages alongside the sidebar guard, detects exactly that situation - visible in-flow content below
+  the reachable document extent while the document cannot scroll - and turns the clipping containers
+  along that content's own ancestor chain into scrollable ones (`overflow-y: auto`). Pages whose
+  document scrolls, pages whose content is reachable through an inner scroller, and any page while a
+  modal dialog is open are left untouched; the guard has no powers beyond adjusting that overflow.
+  Verified on an emulator by `LayoutGuardTest`, which reproduces the clipping shell and asserts the
+  composer becomes reachable.
+* **In-app page diagnostics (`1.4.1`/`1.4.2`).** A read-only geometry probe for layout reports that CI
+  cannot reproduce: rest three fingers on the screen for half a second (or press volume-up three times
+  on devices that have a rocker) and a report - app/device/WebView facts plus the live page's own
+  viewport, document, below-fold, positioned, dialog and scroll-container measurements - is copied to
+  the clipboard. See "Reporting a layout problem" above.
+
+* **Connector OAuth hand-offs work inside the app.** The live site audit (see
+  [docs/evidence/site-audit/site-audit.md](docs/evidence/site-audit/site-audit.md) and the official
+  Arena blog/help articles) found that Agent Mode can connect GitHub, Notion, Linear, Supabase, Vercel,
+  Dropbox and Google Workspace. 1.4.0 adds a narrow `Role.CONNECTOR` policy class with exact host **and
+  path** pins for `github.com/login/oauth/authorize` + `/login`, `api.notion.com/v1/oauth/authorize`,
+  `app.notion.com/install-integration`, `www.notion.so/login` + `/logout`, `linear.app/oauth/authorize`
+  + `/login`, `api.supabase.com/v1/oauth/authorize`, `supabase.com/login`,
+  `vercel.com/oauth/authorize` + `/login`, `www.dropbox.com/oauth2/authorize` +
+  `/oauth2/authorize_error` + `/login`. Pixel 8 diagnostics also captured the Merge return at
+  `ah.merge.dev/oauth/callback`; that exact host and exact path are permitted only in the in-app
+  connector OAuth window. Google's existing `accounts.google.com` sign-in entry covers the
+  Workspace/Google connector hand-off. These pages may be shown **only** in the one in-app OAuth
+  window; the main WebView refuses them with `CONNECTOR_WINDOW_ONLY`. The pop-up WebView now survives
+  the provider login/consent page, Arena's staging/callback hop and the next provider step, so
+  `window.opener`/`postMessage` can complete the flow. A first-party staging URL in a blank pop-up is
+  held hidden for at most **8 seconds**; if no OAuth URL arrives, ordinary single-WebView routing wins.
+  Provider assets (for example `github.githubassets.com`) stay resource-only.
+* **Site audit refreshed from live pages.** `blog.arena.ai` and `news.arena.ai` were removed (both
+  return 522; the blog lives at `arena.ai/blog`). `auth.`, `cdn.` and `indexable.arena.ai` are
+  resource-only endpoints (document roots return 404) rather than page-capable hosts. `www.`,
+  `agent.` and `code.arena.ai` redirect to the canonical product pages. Terms and privacy links land
+  on `help.arena.ai`, which remains page-capable. The domain/trust-anchor configuration in
+  `network_security_config.xml` was aligned with the audited hosts.
+* **Responsive page verified on three screen sizes.** A new `ResponsiveScrollTest` measures the real
+  document and sidebar scroll offsets with JavaScript in a real WebView. CI runs it at 720x1280,
+  1280x720 and 800x1280. All three report `page-bottom-ok`, `sidebar-scrollable`,
+  `sidebar-bottom-ok`, `no-overlap` and `last-visible` - the enlarged Agent Mode page and the last
+  conversation are reachable without guessing, on portrait and landscape screens.
+* **Security posture is unchanged at the network layer.** Cleartext HTTP, non-443 ports, IP literals,
+  `localhost`, userinfo and trailing-dot/non-ASCII hosts remain refused, all WebView traffic still
+  goes through the loopback `CONNECT` egress guard, sub-resource HTTPS requests can still reach any
+  canonical backend host, and the system-CA-only TLS policy has no debug override.
+
+**Limits you should know about:** consent screens must be served from the exact reviewed paths - an
+unreviewed path on a provider host is refused and closes only that OAuth window. A successful live
+login needs a real Arena account, a real provider account, the provider's consent page, network
+access to the pinned hosts and Arena being available (the runner is often challenged by Cloudflare).
+CI proves routing/policy and page rendering; it does **not** prove a human's credentials or a
+provider's live consent screen. See [SECURITY.md](SECURITY.md), [TEST_REPORT.md](TEST_REPORT.md) and
+[docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for the threat model, exact results and limitations.
+
+**1.3.1 / 1.3.0 background:**
 * **Left-sidebar promo removal & small-screen scrollability (`1.3.1`):** Automatically dismisses and
   hides left-sidebar promotional/callout cards (such as `"Try Agent Mode"` banners and YouTube video
   promos) via a `MutationObserver` + scoped CSS injected in `ArenaWebViewClient`, while preserving
@@ -60,10 +135,12 @@ cd Arena.ai-apk
 
 Outputs:
 
-* `app/build/outputs/apk/debug/app-debug.apk`
-* `app/build/outputs/apk/release/app-release.apk`
+* `app/build/outputs/apk/debug/app-debug.apk` - debuggable, for testing only.
+* `app/build/outputs/apk/release/app-release.apk` - non-debug build variant.
 
-Install over USB with `adb install -r app/build/outputs/apk/release/app-release.apk`.
+Install over USB with `adb install -r app/build/outputs/apk/release/app-release.apk`. In CI, the debug
+APK is kept in its own `arena-webview-debug-apk` artifact (90-day retention) and is not attached to
+GitHub Releases.
 
 ### Signing
 
@@ -72,18 +149,61 @@ The release build is signed with the demo keystore committed at `keystore/arena-
 sideloading and for CI verification, and it is not a production signing key.** See
 [keystore/README.md](keystore/README.md) for the keytool recipe, and set `SIGNING_KEYSTORE_PATH`,
 `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`, `SIGNING_STORE_TYPE` (or the
-`SIGNING_KEYSTORE_BASE64` secret in CI) to sign with your own key.
+`SIGNING_KEYSTORE_BASE64` secret in CI) to sign with your own key. The CI release workflow fails closed
+for stable `v*` tags without a configured private signing key. An explicit `v*-demo` tag forces the
+public demo key and creates a clearly marked test/sideload prerelease instead.
 
 ### Continuous integration
 
-`.github/workflows/android.yml` runs four jobs on every push and pull request:
+`.github/workflows/android.yml` runs four jobs on every push and pull request, plus a three-size responsive matrix:
 
 | Job | What it does |
 | --- | --- |
-| `unit-tests` | Verifies the Gradle wrapper jar against a pinned SHA-256, then runs the JVM suite (2420 tests, including a seeded 120,000-evaluation URL fuzz and the egress proxy on real loopback sockets) |
-| `build-apk` | Builds debug + release APKs, runs `aapt2 dump badging` assertions, writes `APK-SHA256SUMS.txt` |
+| `unit-tests` | Verifies the Gradle wrapper jar against a pinned SHA-256, then runs the JVM suite (including a seeded 120,000-evaluation URL fuzz, the egress proxy on real loopback sockets and the connector policy pins) |
+| `build-apk` | Builds and verifies both variants; publishes the debuggable APK only as a separate `arena-webview-debug-apk` artifact (90 days) and the release APK in its own artifact with its checksum/badging |
 | `instrumented-tests` | Boots an API 34 emulator and runs `connectedDebugAndroidTest` (the live-site smoke test is skipped if the runner has no network path to arena.ai) |
-| `release` | On a `v*` tag: publishes a GitHub Release with both APKs, checksums, badging output and release notes |
+| `responsive-tests` | Boots three API 34 emulators at 720x1280, 1280x720 and 800x1280 and measures full document + sidebar scrollability with `ResponsiveScrollTest`; failures are reported as check annotations and the probe/logcat/Gradle output is uploaded |
+| `release` | On a `v*` tag: attaches only the non-debug release APK, release-only checksum, badging and release notes. `v*-demo` tags force demo signing and make a prerelease; stable tags require a private key. |
+
+### Live-site drift monitoring and response
+
+`.github/workflows/site-audit.yml` runs daily at **06:17 UTC** on the repository's default branch, and
+also runs on pushes to `main`/`arena/**`, pull requests, or a manual dispatch. The scheduled trigger
+runs only on the default branch. To repeat an audit manually, use **Actions → Live site audit → Run
+workflow** and choose the branch, or run:
+
+```bash
+gh workflow run site-audit.yml --ref <branch>
+```
+
+Each run uploads a `site-audit` artifact containing probe bodies/errors and fetched script evidence
+for 90 days. It also writes a compact snapshot to
+[`docs/evidence/site-audit/site-audit.md`](docs/evidence/site-audit/site-audit.md) and commits the
+derived report/script-hit summaries back to the run's branch (pull-request runs do not commit). The
+audit is evidence, **not** an automatic allowlist change: a `200` response, a JavaScript host mention,
+or a link from the site does not by itself justify allowing that host as a page.
+
+For future drift reports:
+
+1. Compare requested/effective URLs, status changes, and the connector/callback references with the
+   previous report. Treat `403`, `429`, and `522` as signals to investigate (they can be access controls,
+   rate limits, or outages), not proof that an allowlist entry is needed.
+2. For a newly blocked popup, capture the device diagnostics showing its exact destination and the
+   user action that opened it; verify the flow against Arena's live documentation or the actual redirect
+   chain. Keep new entries exact-host and exact-path, connector-window-only where appropriate, and add
+   tests that the primary WebView and nearby unapproved destinations remain blocked. Never add wildcard
+   subdomains or allow a whole provider domain to silence a refusal.
+3. Run Android CI, including its synthetic Notion/Google Calendar connector and forbidden-navigation
+   coverage, then retest the affected flow on a device. Synthetic tests verify routing/policy, not a
+   real account's provider consent screen; only after the appropriate checks should a policy change be
+   included in an app release.
+
+A routine site audit **does not publish an Android release**. It publishes its report/artifact. To ship
+an app change, update the app version and release notes, get a green Android CI run, then push a `v*`
+tag. Stable tags require a private signing key; a `v*-demo` tag instead forces the public demo key and
+creates a test/sideload prerelease. The GitHub Release receives only the non-debug APK and its
+release-specific checksum; the debuggable APK stays in its separately named Actions artifact. This
+keeps daily site changes from creating noisy or unreviewed app releases.
 
 ---
 
@@ -108,8 +228,8 @@ configuration that could be swapped out at runtime.
 | 9 | Every refusal is named in the log | One logcat line per distinct refused destination - reason, host and path, never the query string. A page that half-works is diagnosable instead of mysterious |
 | 10 | Service worker traffic is checked | `ServiceWorkerController` client applies the same policy |
 | 11 | Pop-ups are captured, never shown | `window.open`/`target="_blank"` is intercepted; an allowed URL is routed into the single visible WebView, anything else is refused |
-| 12 | The only second window is the sign-in window | Google sign-in is an OAuth *pop-up* flow: the page that opened it receives the result through `window.opener`, so that one window has to stay alive. It is a plain child view of the same activity (never a second activity, never a system browser, never a Custom Tab), it can always be closed by the user, and the guard destroys it when the flow ends (`window.close()`), when a post-auth redirect lands back on the root `https://arena.ai/` page, when the user closes it, when back is pressed, when the activity is destroyed, or when the watchdog sees it off-policy |
-| 13 | The sign-in window is fenced to the hand-off | Inside it, only Google's sign-in pages (`accounts.google.com`) and the return hop to an Arena.ai page are displayable. Every other URL - a third party, a look-alike, or an asset-only host such as `ssl.gstatic.com` - is refused and the window is torn down |
+| 12 | The only second window is the in-app sign-in/OAuth window | Google sign-in and Agent Mode connector hand-offs are OAuth *pop-up* flows: the page that opened them receives the result through `window.opener`, so that one window has to stay alive across the provider and Arena hops. It is a plain child view of the same activity (never a second activity, never a system browser, never a Custom Tab), it can always be closed by the user, and the guard destroys it when the flow ends (`window.close()`), when a post-auth redirect lands back on the root `https://arena.ai/` page, when the user closes it, when back is pressed, when the activity is destroyed, or when the watchdog sees it off-policy |
+| 13 | The sign-in window is fenced to the hand-off | Inside it, only Google's sign-in pages (`accounts.google.com`), the exact-pinned connector OAuth pages of the reviewed providers and the return hop to an Arena.ai page are displayable. Every other URL - a third party, a look-alike, an unreviewed provider path, or an asset-only host such as `ssl.gstatic.com` - is refused and the window is torn down |
 | 14 | CAPTCHAs are shown, never solved | The reCAPTCHA/Turnstile widget hosts are path-scoped *asset* entries, so a challenge renders inside the arena.ai page and the user answers it. The wrapper never reads, pre-answers, automates or bypasses a challenge, and there is no JavaScript bridge through which it could |
 | 15 | Sign-in never leaves the app | No `ACTION_VIEW`, no `androidx.browser`/Custom Tab, no chooser, no external `startActivity` - `signInNeverLeavesTheApp` fails the build if any of those appears in the sources |
 | 16 | External apps & browsers are unreachable | Public `startActivity`/`startActivityForResult`/`startActivities` overrides refuse all external intents (`ACTION_VIEW`, `ACTION_SEND`, `tel:`, `mailto:`, `market://`, browser launches), incoming intents are only logged, and off-policy custom schemes never reach the platform |
@@ -129,20 +249,25 @@ a refusal plus an in-app explanation, never in a load.
 ### What is allow-listed
 
 `arena.ai` and `www.arena.ai` are the product. The remaining first-party hosts are the ones Arena.ai
-operates for its own assets and links: `auth.`, `cdn.`, `agent.`, `code.`, `indexable.`, `blog.`,
-`news.`, `help.`, `status.` and `trust.arena.ai`. Mail, SSO (`okta.`), e-mail security (`mta-sts.`)
-and non-production preview hosts (`*.preview.arena.ai`) are deliberately **not** listed.
+operates for its own assets and links: `auth.`, `cdn.`, `agent.`, `code.`, `indexable.`, `help.`,
+`status.` and `trust.arena.ai`. `www.`, `agent.` and `code.` redirect to the canonical pages;
+`auth.`, `cdn.` and `indexable.` are **resource-only endpoints** (their document roots return 404).
+`blog.arena.ai` and `news.arena.ai` were removed after the live audit (both return 522; the blog is
+`arena.ai/blog`). Mail, SSO (`okta.`), e-mail security (`mta-sts.`) and non-production preview hosts
+(`*.preview.arena.ai`) are deliberately **not** listed.
 
-**Sign-in and CAPTCHA hosts (enabled in this build).** Arena.ai lets you create an account and sign in
-**with a Google account** ("Continue with Google"), and it sits behind Cloudflare, so a CAPTCHA can
-appear. Both capabilities need hosts outside arena.ai, and both are allow-listed as narrowly as the
-flows tolerate:
+**Sign-in, connector and CAPTCHA hosts (enabled in this build).** Arena.ai lets you create an account
+and sign in **with a Google account** ("Continue with Google"), Agent Mode can connect external apps,
+and the site sits behind Cloudflare, so a CAPTCHA can appear. Each capability is allow-listed as
+narrowly as its flow tolerates:
 
-* `accounts.google.com` is the **only** third-party host that may ever become a visible page
-  (`Role.SIGN_IN`). It normally appears in the in-app sign-in window (the OAuth pop-up); if Arena.ai
-  navigates the main view there instead (a redirect-based flow), that is allowed too, and the same
-  path-free entry applies in both places. Google's OAuth pages live at many paths under that one host,
-  so it is listed without a path restriction. No other Google host can ever become a page.
+* `accounts.google.com` is the Google sign-in host (`Role.SIGN_IN`). It normally appears in the in-app
+  sign-in window (the OAuth pop-up); if Arena.ai navigates the main view there instead (a
+  redirect-based flow), that is allowed too. Google's OAuth pages live at many paths under that one
+  host, so it is listed without a path restriction. No other Google host can ever become a page.
+* Connector provider pages are `Role.CONNECTOR`: exact host **and exact path** entries for the OAuth
+  authorize/login/consent URLs listed in the connectors section above. They can only be displayed in the
+  in-app OAuth window, never in the main WebView (`CONNECTOR_WINDOW_ONLY`) and never in a system browser.
 * Everything else Google needs is an **asset-only** entry (`Role.ASSET`: it can be fetched and embedded
   in an iframe, and the app is never navigated to it). These are path-pinned, with **two reviewed
   exceptions**: `ssl.gstatic.com` and `www.gstatic.com` are unrestricted because Google serves its whole
@@ -156,18 +281,20 @@ flows tolerate:
   `/turnstile/` and `/cdn-cgi/challenge-platform/` (the frame Cloudflare's own documentation shows the
   widget rendering in).
 
-Gmail, Drive, Docs, Play, `googleapis.com`, other `googleusercontent.com` hosts, Google Search outside
-`/recaptcha/`, and every other third party remain unreachable **as pages or embedded frames (`DOCUMENT` /
-`SUBDOCUMENT`)** - they are not in `ArenaAllowlist`, so the user can never browse to them or have them
-take over the screen. Outbound HTTPS sub-resource requests (`SUBRESOURCE`) and port-443 `CONNECT` tunnels
-are permitted to valid canonical DNS hosts so Arena.ai's backend APIs, CDNs, WebSockets, uploads, and
-downloads work without restriction.
+Google Search outside `/recaptcha/`, social sites, and every other third party remain unreachable
+**as pages or embedded frames (`DOCUMENT` / `SUBDOCUMENT`)** - they are not in `ArenaAllowlist`, so the
+user can never browse to them or have them take over the screen. Connector providers' own API domains
+(for example `api.github.com`) are reachable as sub-resources/backends but never as pages. Outbound
+HTTPS sub-resource requests (`SUBRESOURCE`) and port-443 `CONNECT` tunnels are permitted to valid
+canonical DNS hosts so Arena.ai's backend APIs, CDNs, WebSockets, uploads, and downloads work without
+restriction.
 
 The wrapper **never solves, pre-answers, automates or bypasses a CAPTCHA**, and it never reads, stores
 or transmits a credential: it has no JavaScript bridge, and it renders whatever challenge the site
-sends for the user to answer. The two switches are `ArenaAllowlist.ENABLE_GOOGLE_SIGN_IN` and
-`ArenaAllowlist.ENABLE_CAPTCHA_WIDGETS`; setting either to `false` removes those hosts entirely and the
-`unit-tests` job pins the exact resulting host list (see SECURITY.md §5).
+sends for the user to answer. The three switches are `ArenaAllowlist.ENABLE_GOOGLE_SIGN_IN`,
+`ArenaAllowlist.ENABLE_CAPTCHA_WIDGETS` and `ArenaAllowlist.ENABLE_AGENT_CONNECTORS`; setting any of
+them to `false` removes those hosts entirely and the `unit-tests` job pins the exact resulting host list
+(see SECURITY.md §5).
 
 ### Reloading a page
 
@@ -175,6 +302,17 @@ A page can be reloaded without leaving the app: pull down from the top edge of t
 pull-to-refresh gesture, with a short dead zone so ordinary scrolling is not affected), press **F5**,
 **Ctrl+R** or a keyboard's refresh key, or tap **Back to arena.ai** on the blocked/error overlay. Every
 one of these goes through the same verification as any other navigation (guarantee 25).
+
+### Reporting a layout problem
+
+Layout bugs can depend on the exact device, screen size, WebView build and signed-in page state,
+which CI cannot reproduce. To capture all of that from the device itself: **rest three fingers on
+the screen for half a second** (a haptic tick confirms it), or press volume-up three times quickly on
+devices that have a volume rocker. A report is copied to the clipboard — app, device and WebView
+facts plus the live page's own geometry (viewport, document, elements below the fold, positioned and
+dialog-like elements, scroll containers, what sits under the positions being pointed at). Paste it
+into the issue. The probe is read-only: it changes nothing, sends nothing, and the gesture is
+observed, never consumed — the page still receives every touch.
 
 ### Non-goals
 
@@ -251,7 +389,7 @@ app/src/main/java/app/arenawebview/locked/
     EgressGuard.java           starts the proxy and pins the WebView to it (ProxyController), fail-closed
     ArenaWebViewClient.java    navigation/request interception
     ArenaWebChromeClient.java  pop-ups, dialogs, permissions, fullscreen
-    PopupRouterClient.java     hidden pop-up window: routed, refused, or promoted to the sign-in window
+    PopupRouterClient.java     pop-up window: routed to the main view, refused, or promoted to the Google/connector OAuth window
     GuardHost.java             the callbacks the activity implements
     BaseGuardHost.java         no-op base for tests
     BlockedResponses.java      the in-process 403 response
@@ -260,7 +398,9 @@ app/src/main/java/app/arenawebview/locked/
   ui/AuthWindow.java           in-app sign-in window (a view, not an activity)
 app/src/test/                  JVM tests: URL policy table (292 cases in this configuration) + seeded fuzz + invariants + the egress proxy on real loopback sockets
 app/src/androidTest/           emulator tests (guards, escapes, live smoke)
-.github/workflows/android.yml  CI: tests, APK build + verification, release
+.github/workflows/android.yml  CI: tests, responsive matrix, APK build + verification, release
+.github/workflows/site-audit.yml  Actions-only live-site audit that produced docs/evidence/site-audit/
+scripts/responsive-probe.sh  single-command WebView scrollability probe run by the emulator runner
 docs/                          evidence, release notes
 keystore/                      demo signing key + guidance
 SECURITY.md                    threat model, guarantees, limitations

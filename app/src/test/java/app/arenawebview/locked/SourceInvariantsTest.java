@@ -226,6 +226,42 @@ public class SourceInvariantsTest {
     }
 
     @Test
+    public void generalBlockedUrlsStayDebugOnlyButPopupTraceIsAvailableOnTheDiagnosticsGesture() throws Exception {
+        String main = code("app/arenawebview/locked/MainActivity.java");
+        assertTrue("the app must configure URL capture from the build type",
+                main.contains("metrics.setBlockedUrlDiagnosticsEnabled(BuildConfig.DEBUG)"));
+        assertTrue("the copyable report must select the build-appropriate diagnostic detail level",
+                main.contains("metrics.snapshot(BuildConfig.DEBUG)"));
+        String metrics = code("app/arenawebview/locked/policy/PolicyMetrics.java");
+        assertTrue("release builds may retain only popup-context events",
+                metrics.contains("!blockedUrlDiagnosticsEnabled && !isPopupDiagnosticContext(context)"));
+        assertTrue("release reports must label popup-only, query-stripped details",
+                metrics.contains("popup-only details; query and fragment removed"));
+        String chrome = code("app/arenawebview/locked/web/ArenaWebChromeClient.java");
+        assertTrue("missing popup transports must carry a diagnostic reason",
+                chrome.contains("recordPopupCreationRefusal(metrics, \"missing-webview-transport\")"));
+        assertFalse("Chromium's dialog presentation hint must not reject a popup before URL policy",
+                chrome.contains("if (isDialog)"));
+        int diagnosticsStart = main.indexOf("private void runPageDiagnostics()");
+        int diagnosticsEnd = main.indexOf("private void copyReportToClipboard(", diagnosticsStart);
+        assertTrue("the existing page-diagnostics copy path must include policy events",
+                diagnosticsStart >= 0 && diagnosticsEnd > diagnosticsStart
+                        && main.substring(diagnosticsStart, diagnosticsEnd)
+                        .contains("metrics.snapshot(BuildConfig.DEBUG)"));
+
+        String client = code("app/arenawebview/locked/web/ArenaWebViewClient.java");
+        int start = client.indexOf("private void logRefusal(");
+        int end = client.indexOf("private static String pathOnly(", start);
+        assertTrue("the debug-only refusal logger must exist", start >= 0 && end > start);
+        String refusalLogger = client.substring(start, end);
+        assertTrue("refused URL logcat lines must be gated by BuildConfig.DEBUG",
+                refusalLogger.contains("if (!BuildConfig.DEBUG)"));
+        assertTrue("the refusal log must include navigation context", refusalLogger.contains("context="));
+        assertTrue("the refusal log must include the host and query-free path",
+                refusalLogger.contains("host=") && refusalLogger.contains("path="));
+    }
+
+    @Test
     public void chromeClientRefusesEscapes() throws Exception {
         String chrome = code("app/arenawebview/locked/web/ArenaWebChromeClient.java");
         assertTrue("the file picker must be intercepted", chrome.contains("onShowFileChooser"));
@@ -342,6 +378,61 @@ public class SourceInvariantsTest {
             assertTrue(file + " must only ask it for frames (isForMainFrame), never for the whole view",
                     source.contains("isForMainFrame()"));
         }
+    }
+
+    /**
+     * Connector pages are the deliberate exception to the page allow-list, so the code that decides
+     * which WebView may show them is security-relevant. The main client and the main watchdog must ask
+     * the stricter question; only the pop-up router may promote a connector URL into a window.
+     */
+    @Test
+    public void connectorPagesAreConfinedToTheOAuthWindow() throws Exception {
+        String client = code("app/arenawebview/locked/web/ArenaWebViewClient.java");
+        String router = code("app/arenawebview/locked/web/PopupRouterClient.java");
+        String main = code("app/arenawebview/locked/MainActivity.java");
+        String policy = code("app/arenawebview/locked/policy/PolicyConfig.java");
+
+        assertTrue("the main client must use the stricter document question",
+                client.contains("host.policy().evaluatePrimaryDocument(url)"));
+        assertFalse("the main client must never use the window-only document question",
+                client.contains("host.policy().evaluateNavigation(url)"));
+        assertTrue("the main watchdog must use the stricter question too",
+                main.contains("policy.evaluatePrimaryDocument(current)"));
+        assertTrue("the popup router must still use the window-aware question",
+                router.contains("host.policy().evaluateNavigation(url)"));
+        assertTrue("the router must recognise connector steps",
+                router.contains("host.policy().isConnectorNavigation(url)"));
+        assertTrue("the router must hold first-party staging hops",
+                router.contains("host.policy().isHandoffStagingNavigation(url)"));
+        assertTrue("the grace period must be bounded",
+                router.contains("STAGING_GRACE_MS"));
+        assertTrue("the policy must define the stricter question",
+                policy.contains("public PolicyResult evaluatePrimaryDocument(String rawUrl)"));
+        assertTrue("a connector refusal must have its own reason",
+                code("app/arenawebview/locked/policy/BlockReason.java").contains("CONNECTOR_WINDOW_ONLY"));
+    }
+
+    @Test
+    public void popupRequestGuardAllowsOnlyPromotedAuthPagesAndCleanupReleasesTheOriginalOwner() throws Exception {
+        String client = code("app/arenawebview/locked/web/ArenaWebViewClient.java");
+        String router = code("app/arenawebview/locked/web/PopupRouterClient.java");
+        String chrome = code("app/arenawebview/locked/web/ArenaWebChromeClient.java");
+        String main = code("app/arenawebview/locked/MainActivity.java");
+
+        assertTrue("the primary request guard must use a separate overridable main-frame policy",
+                client.contains("evaluateMainFrameRequest(view, url)"));
+        assertTrue("the primary view must keep the stricter document default",
+                client.contains("return host.policy().evaluatePrimaryDocument(url)"));
+        assertTrue("the popup request guard must require completed promotion",
+                router.contains("promotedToSignInWindow\n                ? sitePage || signInStep || connectorStep"));
+        assertTrue("only a new unpromoted popup may load about:blank",
+                router.contains("!promotedToSignInWindow && isInertPopupLocation(url)"));
+        assertTrue("a popup request refusal must close the popup, not show a primary-page overlay",
+                router.contains("protected void onMainFrameRequestBlocked"));
+        assertTrue("the Chrome owner must expose a non-callback release for its tracked popup",
+                chrome.contains("public void releasePopup(WebView popup)"));
+        assertTrue("closing the auth window must release the popup from its allocating Chrome client",
+                main.contains("chromeClient.releasePopup(popup)"));
     }
 
     /**

@@ -18,7 +18,9 @@ import android.os.SystemClock;
 import android.text.InputType;
 import android.util.Base64;
 import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -57,6 +59,7 @@ import app.arenawebview.locked.web.ArenaWebChromeClient;
 import app.arenawebview.locked.web.ArenaWebViewClient;
 import app.arenawebview.locked.web.EgressGuard;
 import app.arenawebview.locked.web.GuardHost;
+import app.arenawebview.locked.web.PageDiagnostics;
 import app.arenawebview.locked.web.WebViewHardening;
 
 /**
@@ -110,11 +113,32 @@ public class MainActivity extends Activity implements GuardHost {
     private WebView webView;
     private ArenaWebChromeClient chromeClient;
     private StatusOverlay overlay;
+
+    /** Window within which three volume-up presses count as the diagnostics gesture. */
+    private static final long VOLUME_UP_WINDOW_MS = 2000L;
+    private long lastVolumeUpMs;
+    private int volumeUpTaps;
+
+    /**
+     * How long three fingers must rest on the screen to trigger page diagnostics. Chosen to be far
+     * longer than a page's own multi-touch (zoom, two-finger scroll) and far shorter than anything
+     * a site binds to a hold.
+     */
+    private static final long DIAGNOSTIC_HOLD_MS = 500L;
+    /** Movement that cancels the three-finger diagnostic gesture, in dp. */
+    private static final float DIAGNOSTIC_SLOP_DP = 24f;
+    /** Diagnostics will not re-arm within this window, so one deliberate gesture fires once. */
+    private static final long DIAGNOSTIC_REARM_MS = 3000L;
+    private boolean diagnosticGestureActive;
+    private float diagnosticStartRawX;
+    private float diagnosticStartRawY;
+    private long lastDiagnosticsAt;
+    private final Runnable diagnosticFire = this::firePageDiagnosticsFromGesture;
     private Runnable refreshSpinnerTimeout;
     private ValueCallback<Uri[]> pendingFilePathCallback;
 
     /**
-     * The in-app window a sign-in hand-off is shown in (Google's account pages). Null-hosted most of the
+     * The in-app window a sign-in or connector OAuth hand-off is shown in. Null-hosted most of the
      * time; created once with the view hierarchy. {@link #signInWindowWebView} is the pop-up WebView
      * currently living inside it.
      */
@@ -148,6 +172,7 @@ public class MainActivity extends Activity implements GuardHost {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        metrics.setBlockedUrlDiagnosticsEnabled(BuildConfig.DEBUG);
         Log.i(TAG, "start with policy:\n" + policy.describe());
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
@@ -312,8 +337,11 @@ public class MainActivity extends Activity implements GuardHost {
         PolicyResult result = policy.evaluateNavigation(current);
         if (!result.isAllowed()) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS);
-            metrics.recordBlock(result.reason(), result.canonicalHost(), current);
-            Log.w(TAG, "reload (" + source + ") refused, current page failed verification: " + result.describe());
+            metrics.recordBlock(result.reason(), result.canonicalHost(), current,
+                    PolicyMetrics.BlockContext.RELOAD_VERIFICATION);
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "reload (" + source + ") refused, current page failed verification: " + result.describe());
+            }
             pullToRefresh.finishRefreshing();
             loadVerifiedDestination(policy.primaryUrl(), source + ":unverified");
             return;
@@ -349,6 +377,71 @@ public class MainActivity extends Activity implements GuardHost {
     }
 
     /**
+     * Three fingers resting on the screen for half a second copies a page-diagnostics report.
+     * Observed, never consumed: the page still gets every touch, which is also why this cannot
+     * be a single- or two-finger gesture - those belong to the site. Devices without a volume
+     * rocker (the mini phone this was reported on) have no other button to spare.
+     */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        // Three fingers resting on the screen for half a second copies a page-diagnostics report.
+        // Observed, never consumed: the page still gets every touch, which is also why this cannot
+        // be a single-finger or two-finger gesture - those belong to the site. Devices without a
+        // volume rocker (the mini phone this was reported on) have no other button to spare.
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (!diagnosticGestureActive && event.getPointerCount() >= 3
+                        && SystemClock.elapsedRealtime() - lastDiagnosticsAt > DIAGNOSTIC_REARM_MS) {
+                    diagnosticGestureActive = true;
+                    diagnosticStartRawX = event.getRawX();
+                    diagnosticStartRawY = event.getRawY();
+                    handler.postDelayed(diagnosticFire, DIAGNOSTIC_HOLD_MS);
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (diagnosticGestureActive
+                        && Math.hypot(event.getRawX() - diagnosticStartRawX,
+                                event.getRawY() - diagnosticStartRawY) > slopPx()) {
+                    cancelDiagnosticGesture();
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (diagnosticGestureActive) {
+                    cancelDiagnosticGesture();
+                }
+                break;
+            default:
+                break;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    private void cancelDiagnosticGesture() {
+        handler.removeCallbacks(diagnosticFire);
+        diagnosticGestureActive = false;
+    }
+
+    private void firePageDiagnosticsFromGesture() {
+        if (!diagnosticGestureActive) {
+            return;
+        }
+        diagnosticGestureActive = false;
+        lastDiagnosticsAt = SystemClock.elapsedRealtime();
+        try {
+            root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        } catch (Throwable ignored) {
+            // Haptics are cosmetic; the toast that follows is the real confirmation.
+        }
+        runPageDiagnostics();
+    }
+
+    private float slopPx() {
+        return DIAGNOSTIC_SLOP_DP * getResources().getDisplayMetrics().density;
+    }
+
+    /**
      * F5, the dedicated refresh key and Ctrl+R reload, for keyboards and desktop-mode devices. Handled
      * here, ahead of the view hierarchy, because a focused WebView consumes key events for the page; the
      * whole press (down, repeats, up) is swallowed so the page never sees half of it.
@@ -361,7 +454,68 @@ public class MainActivity extends Activity implements GuardHost {
             }
             return true;
         }
+        // Three quick volume-up presses copy a full page-diagnostics report (app, device, policy
+        // events and live page geometry) to the clipboard. Blocked URL details are debug-only.
+        // Volume keys are observed, never consumed: the volume rocker keeps doing what it always did.
+        if (event != null && event.getAction() == KeyEvent.ACTION_DOWN
+                && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP
+                && event.getRepeatCount() == 0) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastVolumeUpMs > VOLUME_UP_WINDOW_MS) {
+                volumeUpTaps = 0;
+            }
+            lastVolumeUpMs = now;
+            volumeUpTaps++;
+            if (volumeUpTaps >= 3) {
+                volumeUpTaps = 0;
+                runPageDiagnostics();
+            }
+        }
         return super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * Gathers the app/device facts and policy diagnostics, then the geometry the page itself sees.
+     * Debug builds include all query/fragment-stripped block details; release builds include only the
+     * bounded popup trace so this deliberate gesture can diagnose failed in-app authorization windows.
+     * The dump runs in the page that is on screen right now - including a half-open dialog - and lands in
+     * the clipboard, ready to paste into a report.
+     */
+    private void runPageDiagnostics() {
+        String header = "arena-webview-locked page diagnostics\n"
+                + PageDiagnostics.describeDevice(this, webView) + '\n'
+                + "\n=== policy diagnostics ===\n"
+                + metrics.snapshot(BuildConfig.DEBUG) + '\n';
+        Log.i(TAG, "page diagnostics requested");
+        if (webView == null) {
+            copyReportToClipboard(header + "\n(no web view)");
+            return;
+        }
+        webView.evaluateJavascript(PageDiagnostics.script(), value -> {
+            String page = PageDiagnostics.unquote(value);
+            String report = header
+                    + "\n=== page ===\n"
+                    + (page == null ? "(no result)" : page);
+            Log.i(TAG, report);
+            copyReportToClipboard(report);
+        });
+    }
+
+    private void copyReportToClipboard(String report) {
+        copyToClipboard(report, getString(R.string.page_diagnostics_copied));
+    }
+
+    /** One clipboard path for both diagnostics reports; failures are logged, never fatal. */
+    private void copyToClipboard(String report, String successMessage) {
+        try {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("arena-webview-locked", report));
+                onMessage(successMessage);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "clipboard failed", t);
+        }
     }
 
     private static boolean isReloadKey(KeyEvent event) {
@@ -398,8 +552,11 @@ public class MainActivity extends Activity implements GuardHost {
         PolicyResult result = policy.evaluateNavigation(current);
         if (!result.isAllowed()) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS);
-            metrics.recordBlock(result.reason(), result.canonicalHost(), current);
-            Log.w(TAG, "restored session refused: " + result.describe());
+            metrics.recordBlock(result.reason(), result.canonicalHost(), current,
+                    PolicyMetrics.BlockContext.RESTORE_VERIFICATION);
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "restored session refused: " + result.describe());
+            }
             try {
                 view.stopLoading();
                 view.clearHistory();
@@ -631,8 +788,11 @@ public class MainActivity extends Activity implements GuardHost {
                 target = target + " component=" + intent.getComponent().flattenToShortString();
             }
         }
-        metrics.recordBlock(app.arenawebview.locked.policy.BlockReason.EXTERNAL_INTENT_BLOCKED, "", target);
-        Log.i(TAG, "blocked attempt to start another activity: " + target);
+        metrics.recordBlock(app.arenawebview.locked.policy.BlockReason.EXTERNAL_INTENT_BLOCKED, "", target,
+                PolicyMetrics.BlockContext.EXTERNAL_INTENT);
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "blocked attempt to start another activity: " + target);
+        }
         onMessage("This app does not open other apps");
     }
 
@@ -680,8 +840,11 @@ public class MainActivity extends Activity implements GuardHost {
         PolicyResult result = policy.evaluateNavigation(url);
         if (!result.isAllowed()) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_NAVIGATIONS);
-            metrics.recordBlock(result.reason(), result.canonicalHost(), url);
-            Log.w(TAG, "refused internal load (" + source + "): " + result.describe());
+            metrics.recordBlock(result.reason(), result.canonicalHost(), url,
+                    PolicyMetrics.BlockContext.INTERNAL_NAVIGATION);
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "refused internal load (" + source + "): " + result.describe());
+            }
             return;
         }
         if (!EgressGuard.isReady()) {
@@ -744,7 +907,9 @@ public class MainActivity extends Activity implements GuardHost {
     public void onRecoveryRequired(String reason, String offendingUrl) {
         hideRefreshSpinner();
         metrics.increment(PolicyMetrics.Counter.RECOVERY_RELOADS);
-        Log.w(TAG, "recovery (" + reason + ") from " + offendingUrl);
+        if (BuildConfig.DEBUG) {
+            Log.w(TAG, "recovery (" + reason + ") after a URL failed final verification");
+        }
         // A page that ended up somewhere unverified takes its sign-in window down with it.
         closeSignInWindow("recovery:" + reason);
         if (overlay.isOverlayVisible()) {
@@ -934,6 +1099,11 @@ public class MainActivity extends Activity implements GuardHost {
         WebView popup = signInWindowWebView;
         boolean wasOpen = popup != null || (authWindow != null && authWindow.isWindowVisible());
         signInWindowWebView = null;
+        // This WebView was allocated by the primary Chrome client. Its separate in-window Chrome client
+        // handles window.close(), so explicitly release the original owner's live-popup slot as well.
+        if (chromeClient != null) {
+            chromeClient.releasePopup(popup);
+        }
         ArenaWebChromeClient chrome = signInWindowChromeClient;
         signInWindowChromeClient = null;
         if (chrome != null) {
@@ -1431,12 +1601,17 @@ public class MainActivity extends Activity implements GuardHost {
         if (current == null || current.isEmpty()) {
             return;
         }
-        PolicyResult result = policy.evaluateNavigation(current);
+        // The main view is stricter than the OAuth window: a connector provider's login page is fine
+        // inside that window, but must never be the page the user is left looking at.
+        PolicyResult result = policy.evaluatePrimaryDocument(current);
         if (result.isAllowed()) {
             return;
         }
-        metrics.recordBlock(result.reason(), result.canonicalHost(), current);
-        Log.w(TAG, "watchdog found a non-approved URL, resetting: " + result.describe());
+        metrics.recordBlock(result.reason(), result.canonicalHost(), current,
+                PolicyMetrics.BlockContext.PRIMARY_WATCHDOG);
+        if (BuildConfig.DEBUG) {
+            Log.w(TAG, "watchdog found a non-approved URL, resetting: " + result.describe());
+        }
         if (overlay.isOverlayVisible()) {
             return;
         }
@@ -1463,31 +1638,33 @@ public class MainActivity extends Activity implements GuardHost {
             return;
         }
         PolicyResult result = policy.evaluateNavigation(current);
-        if (result.isAllowed()) {
+        boolean handOffPage = result.isAllowed() && result.matchedEntry() != null
+                && (result.matchedEntry().isProduct() || result.matchedEntry().isSignIn()
+                || result.matchedEntry().isConnector());
+        if (handOffPage) {
             return;
         }
-        metrics.recordBlock(result.reason(), result.canonicalHost(), current);
-        Log.w(TAG, "sign-in window was on a non-approved URL, closing it: " + result.describe());
+        PolicyResult reported = result.isAllowed()
+                ? PolicyResult.block(app.arenawebview.locked.policy.BlockReason.DOCUMENT_NOT_ALLOWED,
+                        result.canonicalHost(), current, "not a sign-in or connector page")
+                : result;
+        metrics.recordBlock(reported.reason(), reported.canonicalHost(), current,
+                PolicyMetrics.BlockContext.AUTH_WINDOW_WATCHDOG);
+        if (BuildConfig.DEBUG) {
+            Log.w(TAG, "sign-in window was on a non-approved URL, closing it: " + reported.describe());
+        }
         closeSignInWindow("watchdog:" + (result.reason() == null ? "?" : result.reason().name()));
     }
 
     private void copyDiagnosticsToClipboard() {
-        try {
-            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("arena-webview-locked", diagnosticsReport()));
-                onMessage("Diagnostics copied");
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "clipboard failed", t);
-        }
+        copyToClipboard(diagnosticsReport(), "Diagnostics copied");
     }
 
     /** The report shown in logcat and copied by the "Copy diagnostics" button. */
     public String diagnosticsReport() {
         return "policy:\n" + policy.describe()
                 + "\nallowed hosts: " + ArenaAllowlist.allowedHosts() + "\n\n"
-                + metrics.snapshot();
+                + metrics.snapshot(BuildConfig.DEBUG);
     }
 
     private String describeDestination(String url, PolicyResult result) {

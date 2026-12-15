@@ -22,6 +22,7 @@ import org.junit.runner.RunWith;
 import java.lang.reflect.Constructor;
 
 import app.arenawebview.locked.policy.ArenaAllowlist;
+import app.arenawebview.locked.policy.BlockReason;
 import app.arenawebview.locked.policy.PolicyConfig;
 import app.arenawebview.locked.policy.PolicyMetrics;
 
@@ -30,9 +31,9 @@ import app.arenawebview.locked.policy.PolicyMetrics;
  *
  * <p>The wrapper's promise is that no pop-up can escape: Chromium is handed a hidden WebView, the URL
  * that window wanted is re-validated, an allowed URL is loaded in the single visible WebView and
- * anything else is refused. The one exception is a sign-in hand-off to Google's account host: that window
- * is kept and shown as an in-app window, because the OAuth flow needs {@code window.opener} to survive.
- * These tests pin all three outcomes, including that the exception is narrow.</p>
+ * anything else is refused. The exception is a verified sign-in or connector hand-off: that same popup is
+ * kept in the in-app auth window because the OAuth flow needs {@code window.opener} to survive. These tests
+ * pin the ordinary, refused, and auth-window outcomes, including the narrow exception.</p>
  */
 @RunWith(AndroidJUnit4.class)
 public class PopupBlockingTest {
@@ -375,21 +376,65 @@ public class PopupBlockingTest {
         });
     }
 
-    /** Dialog-style windows are refused before any window object exists. */
+    /** The dialog presentation hint must use the same hidden, hardened and policy-checked popup path. */
     @Test
-    public void dialogPopupsAreRefused() {
+    public void dialogFlagUsesTheSameGuardedTransportAndUrlPolicy() {
         final RecordingGuardHost host = new RecordingGuardHost(POLICY);
-        final boolean[] handled = new boolean[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+                WebView primary = new WebView(context);
+                ArenaWebChromeClient chrome = new ArenaWebChromeClient(context, host);
+
+                WebView authorizedPopup = createPopup(chrome, primary, true);
+                assertNull("dialog-style popups must not create a platform dialog", authorizedPopup.getParent());
+                PopupRouterClient authorizedClient = (PopupRouterClient) authorizedPopup.getWebViewClient();
+                String authorize = "https://api.notion.com/v1/oauth/authorize?client_id=synthetic";
+                assertFalse("an approved connector popup remains in the in-app auth window",
+                        authorizedClient.shouldOverrideUrlLoading(authorizedPopup,
+                                FakeWebResourceRequest.navigation(authorize)));
+                assertTrue(authorizedClient.isSignInWindow());
+                assertEquals(authorize, host.lastSignInWindowUrl);
+                assertNull("the promoted URL still passes the popup-aware request guard",
+                        authorizedClient.shouldInterceptRequest(authorizedPopup,
+                                FakeWebResourceRequest.navigation(authorize)));
+
+                WebView refusedPopup = createPopup(chrome, primary, true);
+                PopupRouterClient refusedClient = (PopupRouterClient) refusedPopup.getWebViewClient();
+                assertTrue("dialog styling must not bypass the host allowlist",
+                        refusedClient.shouldOverrideUrlLoading(refusedPopup,
+                                FakeWebResourceRequest.navigation("https://evil.example/oauth")));
+                assertEquals("https://evil.example/oauth", host.lastPopupBlocked);
+                assertNull("a refused dialog-style popup must not be routed to the primary WebView",
+                        host.lastLoadedUrl);
+
+                chrome.onCloseWindow(authorizedPopup);
+                chrome.destroyPopups();
+                primary.destroy();
+            }
+        });
+
+        assertEquals(1, host.metrics().count(PolicyMetrics.Counter.SIGN_IN_WINDOWS));
+        assertEquals(1, host.metrics().count(PolicyMetrics.Counter.BLOCKED_POPUPS));
+        assertTrue(host.events().contains("popup closed"));
+    }
+
+    @Test
+    public void popupWithoutTransportIsRefusedAndReported() {
+        final RecordingGuardHost host = new RecordingGuardHost(POLICY);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
             @Override
             public void run() {
                 ArenaWebChromeClient chrome = new ArenaWebChromeClient(
                         InstrumentationRegistry.getInstrumentation().getTargetContext(), host);
-                handled[0] = chrome.onCreateWindow(null, true, true, Message.obtain());
+                assertFalse(chrome.onCreateWindow(null, true, true, Message.obtain()));
             }
         });
-        assertFalse(handled[0]);
         assertEquals(1, host.metrics().count(PolicyMetrics.Counter.BLOCKED_POPUPS));
+        assertEquals(BlockReason.POPUP_CREATION_REFUSED, host.metrics().recentBlocks().get(0).reason());
+        assertEquals(PolicyMetrics.BlockContext.POPUP_CREATION, host.metrics().recentBlocks().get(0).context());
+        assertTrue(host.metrics().recentBlocks().get(0).url().contains("missing-webview-transport"));
     }
 
     /**
@@ -474,6 +519,18 @@ public class PopupBlockingTest {
                 host.metrics().count(PolicyMetrics.Counter.ROUTED_POPUPS));
         assertEquals("no pop-up may be refused because an earlier one leaked", 0,
                 host.metrics().count(PolicyMetrics.Counter.BLOCKED_POPUPS));
+    }
+
+    private static WebView createPopup(ArenaWebChromeClient chrome, WebView primary, boolean isDialog) {
+        WebView.WebViewTransport transport = transportFor(primary);
+        Assume.assumeNotNull(transport);
+        Message message = new Handler(Looper.getMainLooper()).obtainMessage();
+        message.obj = transport;
+        assertTrue("the Chrome client must accept a transport-backed popup",
+                chrome.onCreateWindow(primary, isDialog, true, message));
+        WebView popup = transport.getWebView();
+        assertNotNull("the transport must receive the hardened popup WebView", popup);
+        return popup;
     }
 
     /** A {@code WebViewTransport} to hand to {@code onCreateWindow}, or null when the SDK forbids it. */

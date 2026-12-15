@@ -12,9 +12,10 @@ import java.util.concurrent.atomic.AtomicLong;
  * Local, in-process record of everything the wrapper allowed and refused.
  *
  * <p>This exists so that the security behaviour of the app is observable on a device: the app can show
- * a copy-to-clipboard report, logcat shows the same counters, and the instrumented tests assert on
- * them. It is deliberately memory-only (nothing is persisted or transmitted) and it contains no user
- * data: recorded URLs have their query string and fragment removed before they are stored.</p>
+ * a copy-to-clipboard report, logcat shows the counters, and the instrumented tests assert on them.
+ * In debug builds, a bounded in-memory ring retains query/fragment-stripped blocked destinations. In
+ * release builds, the same ring retains only popup-related refusals so the user-requested page-diagnostics
+ * gesture can identify a failed in-app authorization window; all other blocked URLs remain unrecorded.</p>
  *
  * <p>Pure Java; unit tested by {@code PolicyMetricsTest}.</p>
  */
@@ -74,15 +75,64 @@ public final class PolicyMetrics {
         USER_RELOADS
     }
 
-    /** One refused destination, kept for the in-app report. */
+    /** Where a refused URL was encountered. Labels are stable and suitable for copied diagnostics. */
+    public enum BlockContext {
+        UNSPECIFIED("unspecified"),
+        MAIN_FRAME_NAVIGATION("main-frame-navigation"),
+        SUBFRAME_NAVIGATION("subframe-navigation"),
+        MAIN_FRAME_REDIRECT("main-frame-redirect"),
+        SUBFRAME_REDIRECT("subframe-redirect"),
+        MAIN_FRAME_REQUEST("main-frame-request"),
+        SUBDOCUMENT_REQUEST("subdocument-request"),
+        SUBRESOURCE_REQUEST("subresource-request"),
+        MAIN_FRAME_REQUEST_REDIRECT("main-frame-request-redirect"),
+        SUBDOCUMENT_REQUEST_REDIRECT("subdocument-request-redirect"),
+        SUBRESOURCE_REQUEST_REDIRECT("subresource-request-redirect"),
+        POPUP_MAIN_FRAME_NAVIGATION("popup-main-frame-navigation"),
+        POPUP_SUBFRAME_NAVIGATION("popup-subframe-navigation"),
+        POPUP_MAIN_FRAME_REDIRECT("popup-main-frame-redirect"),
+        POPUP_SUBFRAME_REDIRECT("popup-subframe-redirect"),
+        POPUP_MAIN_FRAME_REQUEST("popup-main-frame-request"),
+        POPUP_MAIN_FRAME_REQUEST_REDIRECT("popup-main-frame-request-redirect"),
+        SERVICE_WORKER_REQUEST("service-worker-request"),
+        EGRESS_TUNNEL("egress-tunnel"),
+        RELOAD_VERIFICATION("reload-verification"),
+        RESTORE_VERIFICATION("restore-verification"),
+        INTERNAL_NAVIGATION("internal-navigation"),
+        FINAL_URL_VERIFICATION("final-url-verification"),
+        HISTORY_VERIFICATION("history-verification"),
+        PRIMARY_WATCHDOG("primary-watchdog"),
+        AUTH_WINDOW_WATCHDOG("auth-window-watchdog"),
+        TLS_ERROR("tls-error"),
+        SAFE_BROWSING_MAIN_FRAME("safe-browsing-main-frame"),
+        SAFE_BROWSING_SUBRESOURCE("safe-browsing-subresource"),
+        DOWNLOAD("download"),
+        POPUP_CREATION("popup-creation"),
+        EXTERNAL_INTENT("external-intent"),
+        CAPABILITY("capability");
+
+        private final String label;
+
+        BlockContext(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    /** One refused destination; release builds retain only popup-context events for on-demand diagnostics. */
     public static final class BlockEvent {
         private final BlockReason reason;
+        private final BlockContext context;
         private final String host;
         private final String url;
         private final long timestampMs;
 
-        BlockEvent(BlockReason reason, String host, String url, long timestampMs) {
+        BlockEvent(BlockReason reason, BlockContext context, String host, String url, long timestampMs) {
             this.reason = reason;
+            this.context = context == null ? BlockContext.UNSPECIFIED : context;
             this.host = host == null ? "" : host;
             this.url = url == null ? "" : url;
             this.timestampMs = timestampMs;
@@ -90,6 +140,10 @@ public final class PolicyMetrics {
 
         public BlockReason reason() {
             return reason;
+        }
+
+        public BlockContext context() {
+            return context;
         }
 
         public String host() {
@@ -107,7 +161,8 @@ public final class PolicyMetrics {
 
         public String describe() {
             String who = host.isEmpty() ? "?" : host;
-            return (reason == null ? "?" : reason.name()) + " host=" + who + " url=" + url;
+            return (reason == null ? "?" : reason.name()) + " context=" + context.label()
+                    + " host=" + who + " url=" + url;
         }
     }
 
@@ -117,6 +172,7 @@ public final class PolicyMetrics {
 
     private final Map<Counter, AtomicLong> counters = new EnumMap<Counter, AtomicLong>(Counter.class);
     private final List<BlockEvent> recentBlocks = new ArrayList<BlockEvent>();
+    private volatile boolean blockedUrlDiagnosticsEnabled = true;
     private long sequence;
 
     public PolicyMetrics() {
@@ -149,15 +205,40 @@ public final class PolicyMetrics {
         return value == null ? 0 : value.get();
     }
 
-    /** Record a refusal (bounded ring buffer, newest first). */
+    /** Record a refusal with unspecified context (primarily for compatibility and policy-only tests). */
     public void recordBlock(BlockReason reason, String host, String rawUrl) {
-        BlockEvent event = new BlockEvent(reason, host, sanitizeUrl(rawUrl), nowMs());
+        recordBlock(reason, host, rawUrl, BlockContext.UNSPECIFIED);
+    }
+
+    /** Record a refusal (bounded ring buffer, newest first) with its navigation/network context. */
+    public void recordBlock(BlockReason reason, String host, String rawUrl, BlockContext context) {
         synchronized (recentBlocks) {
+            sequence++;
+            // Release builds retain only the bounded popup trace. The page-diagnostics gesture is an
+            // explicit local request; every stored URL is stripped of its query and fragment first.
+            if (!blockedUrlDiagnosticsEnabled && !isPopupDiagnosticContext(context)) {
+                return;
+            }
+            String diagnosticHost = host == null || host.isEmpty() ? hostFromUrl(rawUrl) : host;
+            BlockEvent event = new BlockEvent(reason, context, diagnosticHost, sanitizeUrl(rawUrl), nowMs());
             recentBlocks.add(0, event);
             if (recentBlocks.size() > MAX_RECENT_BLOCKS) {
                 recentBlocks.remove(recentBlocks.size() - 1);
             }
-            sequence++;
+        }
+    }
+
+    /**
+     * Enable or disable retaining general refused URLs for diagnostics. Release builds still retain
+     * query/fragment-stripped popup events only, so an explicit page-diagnostics report can explain a
+     * failed popup without keeping unrelated navigation or resource URLs.
+     */
+    public void setBlockedUrlDiagnosticsEnabled(boolean enabled) {
+        synchronized (recentBlocks) {
+            blockedUrlDiagnosticsEnabled = enabled;
+            if (!enabled) {
+                recentBlocks.clear();
+            }
         }
     }
 
@@ -186,8 +267,13 @@ public final class PolicyMetrics {
         }
     }
 
-    /** Human readable report; safe to copy to the clipboard or paste into a bug report. */
+    /** Human readable report, including blocked URLs only when diagnostics are enabled. */
     public String snapshot() {
+        return snapshot(blockedUrlDiagnosticsEnabled);
+    }
+
+    /** Human readable report; release reports expose only the bounded popup trace. */
+    public String snapshot(boolean includeBlockedUrls) {
         StringBuilder sb = new StringBuilder();
         sb.append("Arena WebView (locked) - policy diagnostics\n");
         for (Counter counter : Counter.values()) {
@@ -195,14 +281,95 @@ public final class PolicyMetrics {
         }
         sb.append("recent blocked destinations (newest first):\n");
         List<BlockEvent> events = recentBlocks();
-        if (events.isEmpty()) {
-            sb.append("  (none)\n");
-        } else {
-            for (BlockEvent event : events) {
-                sb.append("  ").append(event.describe()).append('\n');
+        if (includeBlockedUrls && blockedUrlDiagnosticsEnabled) {
+            if (events.isEmpty()) {
+                sb.append("  (none)\n");
+            } else {
+                for (BlockEvent event : events) {
+                    sb.append("  ").append(event.describe()).append('\n');
+                }
+            }
+            return sb.toString();
+        }
+
+        sb.append("  (non-popup blocked URL details disabled outside debug builds)\n");
+        sb.append("  popup-only details; query and fragment removed:\n");
+        boolean foundPopupBlock = false;
+        for (BlockEvent event : events) {
+            if (isPopupDiagnosticContext(event.context())) {
+                sb.append("    ").append(event.describe()).append('\n');
+                foundPopupBlock = true;
             }
         }
+        if (!foundPopupBlock) {
+            sb.append("    (none)\n");
+        }
         return sb.toString();
+    }
+
+    private static boolean isPopupDiagnosticContext(BlockContext context) {
+        if (context == null) {
+            return false;
+        }
+        switch (context) {
+            case POPUP_MAIN_FRAME_NAVIGATION:
+            case POPUP_SUBFRAME_NAVIGATION:
+            case POPUP_MAIN_FRAME_REDIRECT:
+            case POPUP_SUBFRAME_REDIRECT:
+            case POPUP_MAIN_FRAME_REQUEST:
+            case POPUP_MAIN_FRAME_REQUEST_REDIRECT:
+            case POPUP_CREATION:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Best-effort host extraction for reporting only, used when the policy could not produce a
+     * canonical host (for example, a URL rejected for an explicit non-443 port). It never affects a
+     * policy decision and refuses ambiguous authorities instead of displaying userinfo or malformed
+     * host text.
+     */
+    private static String hostFromUrl(String rawUrl) {
+        if (rawUrl == null) {
+            return "";
+        }
+        int schemeEnd = rawUrl.indexOf("://");
+        if (schemeEnd < 0) {
+            return "";
+        }
+        int start = schemeEnd + 3;
+        int end = rawUrl.length();
+        for (char delimiter : new char[]{'/', '?', '#'}) {
+            int index = rawUrl.indexOf(delimiter, start);
+            if (index >= 0 && index < end) {
+                end = index;
+            }
+        }
+        String authority = rawUrl.substring(start, end);
+        if (authority.isEmpty() || authority.indexOf('@') >= 0
+                || authority.indexOf('[') >= 0 || authority.indexOf(']') >= 0) {
+            return "";
+        }
+        int colon = authority.lastIndexOf(':');
+        if (colon >= 0) {
+            if (authority.indexOf(':') != colon) {
+                return "";
+            }
+            String port = authority.substring(colon + 1);
+            if (port.isEmpty()) {
+                return "";
+            }
+            for (int i = 0; i < port.length(); i++) {
+                if (port.charAt(i) < '0' || port.charAt(i) > '9') {
+                    return "";
+                }
+            }
+            authority = authority.substring(0, colon);
+        }
+        String canonical = UrlPolicy.canonicalizeHost(authority);
+        return canonical == null ? "" : canonical;
     }
 
     /** Removes query string and fragment, then caps the length. */
