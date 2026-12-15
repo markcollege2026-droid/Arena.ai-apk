@@ -39,6 +39,7 @@
         <domain includeSubdomains="false">supabase.com</domain>
         <domain includeSubdomains="false">vercel.com</domain>
         <domain includeSubdomains="false">www.dropbox.com</domain>
+        <domain includeSubdomains="false">ah.merge.dev</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

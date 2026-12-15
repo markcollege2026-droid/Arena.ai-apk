@@ -116,11 +116,12 @@ public class ResourcePolicyTest {
     /**
      * The network security config and the policy are wired to each other.
      *
-     * <p>The config mirrors the hosts that may be <b>pages</b> (Arena.ai's own hosts plus Google's sign-in
-     * host): a host the app can display has to be pinned there too, so a future page-capable host cannot
-     * be added to the allow-list while the network config silently keeps trusting only the old set. The
-     * asset-only entries (Google's static assets, the CAPTCHA widgets) are deliberately *not* pinned -
-     * they are covered by the base config, and pinning them would widen the trust anchors for no gain.
+     * <p>The config mirrors the hosts that may be <b>pages</b> (Arena.ai's own hosts, Google's sign-in
+     * host and the path-pinned connector pages/callback): a host the app can display has to be pinned
+     * there too, so a future page-capable host cannot be added to the allow-list while the network config
+     * silently keeps trusting only the old set. Asset-only entries (Google's static assets, CAPTCHA
+     * widgets) remain unpinned because the base config covers them; pinning them would widen trust
+     * anchors for no gain.
      * The other direction (every pinned host is allow-listed) is asserted by {@code ManifestPolicyTest}.</p>
      */
     @Test
@@ -146,9 +147,11 @@ public class ResourcePolicyTest {
         }
         assertTrue("page-capable hosts that are not pinned in the network security config: " + missing,
                 missing.isEmpty());
-        // The sign-in host is the whole reason this build pins a third party at all.
+        // Explicitly pin both a sign-in page and the captured connector callback page.
         assertTrue("accounts.google.com must be pinned while sign-in is enabled",
                 pageHosts.contains("accounts.google.com") && pinned.contains("accounts.google.com"));
+        assertTrue("the captured Merge callback host must be pinned for its auth-window page",
+                pageHosts.contains("ah.merge.dev") && pinned.contains("ah.merge.dev"));
         assertEquals("no duplicate <domain> entries", pinned.size(), hosts.getLength());
     }
 
