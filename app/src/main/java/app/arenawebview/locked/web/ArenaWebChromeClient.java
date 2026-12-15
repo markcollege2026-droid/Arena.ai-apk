@@ -68,14 +68,8 @@ public class ArenaWebChromeClient extends WebChromeClient {
     @Override
     public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
         PolicyMetrics metrics = host.metrics();
-        if (isDialog) {
-            // Dialog-style windows (share sheets etc.) are refused outright.
-            metrics.increment(PolicyMetrics.Counter.BLOCKED_POPUPS);
-            recordPopupCreationRefusal(metrics, "dialog-window");
-            host.onPopupBlocked("dialog", null);
-            host.onMessage("Pop-up blocked");
-            return false;
-        }
+        // isDialog only describes Chromium's requested window presentation. The wrapper never creates an
+        // Android Dialog: both kinds get the same hidden, hardened WebView and strict popup routing.
         if (resultMsg == null || !(resultMsg.obj instanceof WebView.WebViewTransport)) {
             metrics.increment(PolicyMetrics.Counter.BLOCKED_POPUPS);
             recordPopupCreationRefusal(metrics, "missing-webview-transport");

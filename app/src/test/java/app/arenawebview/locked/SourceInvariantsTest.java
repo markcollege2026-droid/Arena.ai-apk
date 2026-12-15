@@ -237,9 +237,11 @@ public class SourceInvariantsTest {
                 metrics.contains("!blockedUrlDiagnosticsEnabled && !isPopupDiagnosticContext(context)"));
         assertTrue("release reports must label popup-only, query-stripped details",
                 metrics.contains("popup-only details; query and fragment removed"));
-        assertTrue("popup creation failures must carry a diagnostic reason",
-                code("app/arenawebview/locked/web/ArenaWebChromeClient.java")
-                        .contains("recordPopupCreationRefusal(metrics, \"dialog-window\")"));
+        String chrome = code("app/arenawebview/locked/web/ArenaWebChromeClient.java");
+        assertTrue("missing popup transports must carry a diagnostic reason",
+                chrome.contains("recordPopupCreationRefusal(metrics, \"missing-webview-transport\")"));
+        assertFalse("Chromium's dialog presentation hint must not reject a popup before URL policy",
+                chrome.contains("if (isDialog)"));
         int diagnosticsStart = main.indexOf("private void runPageDiagnostics()");
         int diagnosticsEnd = main.indexOf("private void copyReportToClipboard(", diagnosticsStart);
         assertTrue("the existing page-diagnostics copy path must include policy events",
