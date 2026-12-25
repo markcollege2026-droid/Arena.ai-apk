@@ -25,6 +25,7 @@
 "/leaderboard/image/image-edit/single-image-commercial-design"
 "/leaderboard/image/text-to-image/commercial-design"
 "/leaderboard/text-to-image/commercial-design"
+"/nextjs-api"
 "/nextjs-api/"
 "/nextjs-api/analytics-cookies"
 "/nextjs-api/auto-modality"
